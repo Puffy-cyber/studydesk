@@ -1,0 +1,17 @@
+# 依赖与产物
+node_modules/
+release/
+dist/
+
+# 便携模式的数据目录 —— 绝不入库（里面有真实学习记录）
+data/
+
+# 本地配置与密钥
+.env
+.env.*
+*.local
+
+# 系统杂项
+.DS_Store
+Thumbs.db
+*.log

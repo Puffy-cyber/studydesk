@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>该学习了</title>
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/mask.css" />
+  </head>
+  <body>
+    <main class="mask">
+      <p class="mask-kicker" id="kicker">该坐下来了</p>
+      <div class="mask-clock" id="clock">--:--:--</div>
+
+      <blockquote class="mask-quote">
+        <p id="quote-text">…</p>
+        <cite id="quote-author"></cite>
+      </blockquote>
+
+      <p class="mask-missed" id="missed" hidden></p>
+
+      <div class="mask-actions">
+        <button class="btn btn-primary" type="button" id="btn-study">开始学习</button>
+        <button class="btn" type="button" id="btn-snooze">稍后 5 分钟</button>
+      </div>
+
+      <p class="mask-hint">按 Esc 先关掉（下一次提醒照常）</p>
+    </main>
+
+    <script type="module" src="mask.js"></script>
+  </body>
+</html>

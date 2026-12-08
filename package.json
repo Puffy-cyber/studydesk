@@ -1,0 +1,68 @@
+{
+  "name": "study-desk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "StudyDesk - 本地优先的个人学习工作台",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "smoke": "node scripts/start.mjs --smoke",
+    "test": "node --test",
+    "build": "electron-builder --dir",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win zip",
+    "dist:mac": "electron-builder --mac zip",
+    "dist:linux": "electron-builder --linux zip"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.studydesk.app",
+    "productName": "StudyDesk",
+    "copyright": "Copyright © 2026 StudyDesk contributors",
+    "asar": true,
+    "compression": "maximum",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "src/**/*",
+      "assets/**/*",
+      "LICENSE",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "StudyDesk-${version}-win-${arch}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "StudyDesk-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "zip"
+      ],
+      "artifactName": "StudyDesk-${version}-linux-${arch}.${ext}"
+    }
+  }
+}

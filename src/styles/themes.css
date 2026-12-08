@@ -1,0 +1,488 @@
+/* =====================================================================
+ * themes.css —— 主题令牌（最后加载，覆盖前面所有 :root）
+ *
+ * 一条规矩：**任何组件都不许写死颜色**，只能引用这里的令牌。
+ * 换主题 = 给 <html> 换 data-theme，不改任何一条布局规则。
+ *
+ * 每套主题都要给全这三类令牌：
+ *   1. 字面量：--bg / --paper / --photon / --warm / --cool …（用于单色）
+ *   2. 三元组：--*-rgb（用于 rgba()，这样每一处的透明度都能保留）
+ *   3. 材质：--glass-* / --border / --surface（玻璃的厚度与边缘）
+ *
+ * 令牌命名沿用透镜体系：
+ *   paper  承载信息的"纸"（深色主题是纸白，浅色主题是墨黑）
+ *   photon 最亮的那层光（数字、进度、强调）
+ *   warm   暖琥珀（状态、主操作）
+ *   cool   冷蓝（次要信息、链接）
+ * ===================================================================== */
+
+/* ---------------------------------------------------------------- *
+ * 夜珀 —— 暖黑 + 纸白 + 琥珀（默认）
+ * ---------------------------------------------------------------- */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #08080b;
+  --bg-rgb: 8, 8, 11;
+  --paper: #efe9df;
+  --paper-rgb: 239, 233, 223;
+  --photon: #fff4dc;
+  --photon-rgb: 255, 244, 220;
+  --warm: #ffcf99;
+  --warm-rgb: 255, 207, 153;
+  --warm-soft: #ffd8a8;
+  --warm-deep: #b5783f;
+  --cool: #9db9ff;
+  --cool-rgb: 157, 185, 255;
+  --cool-soft: #c3d4ff;
+  --mint: #a8d8b9;
+  --mint-rgb: 168, 216, 185;
+  --mint-soft: #cbe8d5;
+  --mint-deep: #7fbf9a;
+  --on-mint: #0b1a14;
+  --amber: #ffcf99;
+  --amber-deep: #e0a15c;
+  --amber-rgb: 255, 207, 153;
+  --danger: #f87171;
+  --danger-rgb: 248, 113, 113;
+  --danger-soft: #fca5a5;
+  --warn-rgb: 255, 154, 120;
+  --on-warm: #241a10;
+  --spec: #ffffff;
+  --spec-rgb: 255, 255, 255;
+  --shade-rgb: 0, 0, 0;
+  --sidebar-rgb: 12, 11, 14;
+  --tooltip-rgb: 14, 13, 16;
+
+  --text: #efe9df;
+  --text-dim: rgba(239, 233, 223, 0.5);
+  --heat-empty: rgba(255, 255, 255, 0.05);
+  --data-strong: #fff4dc;
+  --data-strong-rgb: 255, 244, 220;
+  --text-faint: rgba(239, 233, 223, 0.3);
+  --accent: #ffcf99;
+  --border: rgba(239, 233, 223, 0.1);
+  --surface: rgba(239, 233, 223, 0.035);
+  --surface-strong: rgba(239, 233, 223, 0.075);
+  --field-bg: rgba(0, 0, 0, 0.24);
+
+  --glass-bg: rgba(239, 233, 223, 0.042);
+  --glass-blur: blur(20px) saturate(1.35) brightness(1.05);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 1px 0 0 rgba(255, 255, 255, 0.055),
+    0 22px 48px -24px rgba(0, 0, 0, 0.85);
+  --glass-rim: rgba(239, 233, 223, 0.1);
+  --glass-sheen: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0) 26%,
+    rgba(255, 255, 255, 0) 74%,
+    rgba(255, 244, 220, 0.045) 100%
+  );
+
+  --glow-a: rgba(255, 207, 153, 0.055);
+  --glow-b: rgba(157, 185, 255, 0.028);
+}
+
+/* ---------------------------------------------------------------- *
+ * 日光 —— 暖纸白，玻璃变成"白瓷"，阴影改成暖灰
+ * ---------------------------------------------------------------- */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f2efe8;
+  --bg-rgb: 242, 239, 232;
+  --paper: #211d18;
+  --paper-rgb: 33, 29, 24;
+  --photon: #2b2319;
+  --photon-rgb: 43, 35, 25;
+  --warm: #b06a2c;
+  --warm-rgb: 176, 106, 44;
+  --warm-soft: #cf9a5f;
+  --warm-deep: #7d4718;
+  --cool: #4a6fa5;
+  --cool-rgb: 74, 111, 165;
+  --cool-soft: #7b93b8;
+  --mint: #3f8f6a;
+  --mint-rgb: 63, 143, 106;
+  --mint-soft: #8fc3a8;
+  --mint-deep: #2f6d50;
+  --on-mint: #f6fbf8;
+  --amber: #a9761f;
+  --amber-deep: #8a5f14;
+  --amber-rgb: 169, 118, 31;
+  --danger: #b4362f;
+  --danger-rgb: 180, 54, 47;
+  --danger-soft: #c9766f;
+  --warn-rgb: 190, 100, 60;
+  --on-warm: #fff8ee;
+  --spec: #ffffff;
+  --spec-rgb: 255, 255, 255;
+  --shade-rgb: 74, 60, 44;
+  --sidebar-rgb: 252, 250, 245;
+  --tooltip-rgb: 253, 251, 246;
+
+  --text: #211d18;
+  --text-dim: rgba(33, 29, 24, 0.55);
+  --heat-empty: rgba(33, 29, 24, 0.07);
+  --data-strong: #a05a1c;
+  --data-strong-rgb: 160, 90, 28;
+  --text-faint: rgba(33, 29, 24, 0.45);
+  --accent: #a8631f;
+  --border: rgba(33, 29, 24, 0.12);
+  --surface: rgba(33, 29, 24, 0.035);
+  --surface-strong: rgba(33, 29, 24, 0.07);
+  --field-bg: rgba(255, 255, 255, 0.72);
+
+  --glass-bg: rgba(255, 255, 255, 0.56);
+  --glass-blur: blur(20px) saturate(1.25) brightness(1.02);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(74, 60, 44, 0.03),
+    0 18px 40px -26px rgba(74, 60, 44, 0.5);
+  --glass-rim: rgba(74, 60, 44, 0.1);
+  --glass-sheen: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.8) 0%,
+    rgba(255, 255, 255, 0) 30%,
+    rgba(255, 255, 255, 0) 72%,
+    rgba(255, 246, 230, 0.55) 100%
+  );
+
+  --glow-a: rgba(255, 214, 170, 0.5);
+  --glow-b: rgba(157, 185, 255, 0.16);
+}
+
+/* 白瓷上的主按钮：不能再用"光子 → 琥珀"的渐变，那会变成一块脏褐色 */
+:root[data-theme='light'] .btn-primary:not(.btn-mini) {
+  background: linear-gradient(160deg, #c37f3c, #9c5a1f);
+  border-color: rgba(125, 71, 24, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 12px 26px -14px rgba(125, 71, 24, 0.55);
+}
+
+:root[data-theme='light'] .btn-primary:not(.btn-mini):hover {
+  background: linear-gradient(160deg, #cd8944, #a9622a);
+}
+
+/* 浅色下"提亮"是反的：放大镜要压暗一点才像隔着玻璃看 */
+:root[data-theme='light'] .lens-magnified,
+:root[data-theme='sepia'] .lens-magnified {
+  filter: brightness(0.97) saturate(1.12) contrast(1.03);
+}
+
+/* ---------------------------------------------------------------- *
+ * 暮蓝 —— 深海蓝底 + 冷光，夜里的另一条路
+ * ---------------------------------------------------------------- */
+:root[data-theme='dusk'] {
+  color-scheme: dark;
+
+  --bg: #0a1020;
+  --bg-rgb: 10, 16, 32;
+  --paper: #dfe7f7;
+  --paper-rgb: 223, 231, 247;
+  --photon: #f4f9ff;
+  --photon-rgb: 244, 249, 255;
+  --warm: #ffc286;
+  --warm-rgb: 255, 194, 134;
+  --warm-soft: #ffd3a6;
+  --warm-deep: #b0703a;
+  --cool: #8fb4ff;
+  --cool-rgb: 143, 180, 255;
+  --cool-soft: #bcd2ff;
+  --mint: #8fdcc6;
+  --mint-rgb: 143, 220, 198;
+  --mint-soft: #bceadd;
+  --mint-deep: #5fb8a2;
+  --on-mint: #06140f;
+  --amber: #ffc286;
+  --amber-deep: #d99a5f;
+  --amber-rgb: 255, 194, 134;
+  --danger: #ff8b8b;
+  --danger-rgb: 255, 139, 139;
+  --danger-soft: #ffb3b3;
+  --warn-rgb: 255, 165, 130;
+  --on-warm: #201408;
+  --spec: #ffffff;
+  --spec-rgb: 255, 255, 255;
+  --shade-rgb: 2, 6, 16;
+  --sidebar-rgb: 8, 14, 28;
+  --tooltip-rgb: 12, 20, 38;
+
+  --text: #dfe7f7;
+  --text-dim: rgba(223, 231, 247, 0.52);
+  --heat-empty: rgba(255, 255, 255, 0.055);
+  --data-strong: #ffc286;
+  --data-strong-rgb: 255, 194, 134;
+  --text-faint: rgba(223, 231, 247, 0.3);
+  --accent: #a9c4ff;
+  --border: rgba(223, 231, 247, 0.1);
+  --surface: rgba(223, 231, 247, 0.04);
+  --surface-strong: rgba(223, 231, 247, 0.08);
+  --field-bg: rgba(2, 6, 16, 0.3);
+
+  --glass-bg: rgba(180, 205, 255, 0.055);
+  --glass-blur: blur(22px) saturate(1.3) brightness(1.04);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 1px 0 0 rgba(255, 255, 255, 0.05),
+    0 22px 48px -24px rgba(2, 6, 16, 0.9);
+  --glass-rim: rgba(223, 231, 247, 0.11);
+  --glass-sheen: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0) 28%,
+    rgba(255, 255, 255, 0) 72%,
+    rgba(180, 210, 255, 0.07) 100%
+  );
+
+  --glow-a: rgba(143, 180, 255, 0.07);
+  --glow-b: rgba(255, 194, 134, 0.035);
+}
+
+/* ---------------------------------------------------------------- *
+ * 旧纸 —— 羊皮纸底 + 墨褐字，白天看长篇不刺眼
+ * ---------------------------------------------------------------- */
+:root[data-theme='sepia'] {
+  color-scheme: light;
+
+  --bg: #ece0c9;
+  --bg-rgb: 236, 224, 201;
+  --paper: #2d2419;
+  --paper-rgb: 45, 36, 25;
+  --photon: #3a2c1a;
+  --photon-rgb: 58, 44, 26;
+  --warm: #8f5a24;
+  --warm-rgb: 143, 90, 36;
+  --warm-soft: #b9834a;
+  --warm-deep: #6b3d12;
+  --cool: #4f6272;
+  --cool-rgb: 79, 98, 114;
+  --cool-soft: #7d8f9c;
+  --mint: #4a7a5c;
+  --mint-rgb: 74, 122, 92;
+  --mint-soft: #93b3a0;
+  --mint-deep: #365c44;
+  --on-mint: #f7faf6;
+  --amber: #8c6413;
+  --amber-deep: #6f4e0d;
+  --amber-rgb: 140, 100, 19;
+  --danger: #9c3a2a;
+  --danger-rgb: 156, 58, 42;
+  --danger-soft: #b56e5f;
+  --warn-rgb: 165, 88, 50;
+  --on-warm: #fdf4e3;
+  --spec: #fffaf0;
+  --spec-rgb: 255, 250, 240;
+  --shade-rgb: 78, 60, 36;
+  --sidebar-rgb: 246, 238, 224;
+  --tooltip-rgb: 250, 243, 231;
+
+  --text: #2d2419;
+  --text-dim: rgba(45, 36, 25, 0.56);
+  --heat-empty: rgba(45, 36, 25, 0.1);
+  --data-strong: #8f5a24;
+  --data-strong-rgb: 143, 90, 36;
+  --text-faint: rgba(45, 36, 25, 0.46);
+  --accent: #8f5a24;
+  --border: rgba(45, 36, 25, 0.14);
+  --surface: rgba(45, 36, 25, 0.04);
+  --surface-strong: rgba(45, 36, 25, 0.075);
+  --field-bg: rgba(255, 250, 238, 0.62);
+
+  --glass-bg: rgba(255, 250, 238, 0.5);
+  --glass-blur: blur(18px) saturate(1.15);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 250, 240, 0.9),
+    inset 0 0 0 1px rgba(78, 60, 36, 0.035),
+    0 18px 38px -26px rgba(78, 60, 36, 0.55);
+  --glass-rim: rgba(78, 60, 36, 0.12);
+  --glass-sheen: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.7) 0%,
+    rgba(255, 255, 255, 0) 30%,
+    rgba(255, 255, 255, 0) 72%,
+    rgba(255, 240, 210, 0.5) 100%
+  );
+
+  --glow-a: rgba(214, 168, 108, 0.45);
+  --glow-b: rgba(120, 140, 160, 0.14);
+}
+
+:root[data-theme='sepia'] .btn-primary:not(.btn-mini) {
+  background: linear-gradient(160deg, #a26a2c, #7c4715);
+  border-color: rgba(107, 61, 18, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 240, 0.4),
+    0 12px 26px -14px rgba(107, 61, 18, 0.55);
+}
+
+:root[data-theme='sepia'] .btn-primary:not(.btn-mini):hover {
+  background: linear-gradient(160deg, #ae7434, #8a5019);
+}
+
+/* ---------------------------------------------------------------- *
+ * 墨黑 —— 纯黑 OLED，只靠光和白字分层
+ * ---------------------------------------------------------------- */
+:root[data-theme='noir'] {
+  color-scheme: dark;
+
+  --bg: #000000;
+  --bg-rgb: 0, 0, 0;
+  --paper: #f5f5f5;
+  --paper-rgb: 245, 245, 245;
+  --photon: #ffffff;
+  --photon-rgb: 255, 255, 255;
+  --warm: #ffd79a;
+  --warm-rgb: 255, 215, 154;
+  --warm-soft: #ffe3b8;
+  --warm-deep: #c08a4a;
+  --cool: #b8ccff;
+  --cool-rgb: 184, 204, 255;
+  --cool-soft: #d6e1ff;
+  --mint: #b6f0d4;
+  --mint-rgb: 182, 240, 212;
+  --mint-soft: #d8f7e7;
+  --mint-deep: #7fd0ad;
+  --on-mint: #00120a;
+  --amber: #ffd79a;
+  --amber-deep: #d9a761;
+  --amber-rgb: 255, 215, 154;
+  --danger: #ff7a7a;
+  --danger-rgb: 255, 122, 122;
+  --danger-soft: #ffb0b0;
+  --warn-rgb: 255, 160, 120;
+  --on-warm: #171006;
+  --spec: #ffffff;
+  --spec-rgb: 255, 255, 255;
+  --shade-rgb: 0, 0, 0;
+  --sidebar-rgb: 0, 0, 0;
+  --tooltip-rgb: 8, 8, 8;
+
+  --text: #f5f5f5;
+  --text-dim: rgba(245, 245, 245, 0.55);
+  --heat-empty: rgba(255, 255, 255, 0.06);
+  --data-strong: #ffffff;
+  --data-strong-rgb: 255, 255, 255;
+  --text-faint: rgba(245, 245, 245, 0.34);
+  --accent: #ffd79a;
+  --border: rgba(245, 245, 245, 0.13);
+  --surface: rgba(245, 245, 245, 0.04);
+  --surface-strong: rgba(245, 245, 245, 0.085);
+  --field-bg: rgba(255, 255, 255, 0.05);
+
+  --glass-bg: rgba(245, 245, 245, 0.05);
+  --glass-blur: blur(20px) saturate(1.2);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03),
+    0 24px 50px -24px rgba(0, 0, 0, 1);
+  --glass-rim: rgba(245, 245, 245, 0.14);
+  --glass-sheen: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0) 26%,
+    rgba(255, 255, 255, 0) 74%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+
+  --glow-a: rgba(255, 215, 154, 0.05);
+  --glow-b: rgba(184, 204, 255, 0.03);
+}
+
+/* ---------------------------------------------------------------- *
+ * 设置页：外观选择器（色卡承担说明，文字只留名字）
+ * ---------------------------------------------------------------- */
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+  gap: 10px;
+}
+
+.theme-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-chrome);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color var(--dur) ease,
+    background var(--dur) ease,
+    transform var(--dur-feedback) var(--spring);
+}
+
+.theme-option:hover {
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+.theme-option:active {
+  transform: scale(0.98);
+}
+
+.theme-option.is-active {
+  border-color: rgba(var(--warm-rgb), 0.55);
+  box-shadow: inset 0 0 0 1px rgba(var(--warm-rgb), 0.25);
+  color: var(--text);
+}
+
+/* 色卡本身：底 → 玻璃块 → 暖光点，一屏之内看清这套配色 */
+/* 色卡 = 这块主题的一张小样：一块玻璃面板 + 一枚主色点 + 一道分隔线 */
+.theme-plate {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 44px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--swatch-bg, var(--bg));
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.theme-plate span:nth-child(1) {
+  flex: 1;
+  align-self: stretch;
+  border-radius: 6px;
+  background: var(--swatch-glass, var(--surface));
+}
+
+.theme-plate span:nth-child(2) {
+  width: 9px;
+  align-self: stretch;
+  border-radius: 999px;
+  background: var(--swatch-accent, var(--warm));
+}
+
+.theme-plate span:nth-child(3) {
+  width: 4px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--swatch-dim, var(--text-faint));
+}
+
+.theme-name {
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+.theme-option.is-active .theme-name::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--warm);
+  vertical-align: middle;
+}

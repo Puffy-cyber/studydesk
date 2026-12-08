@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <!--
+      CSP 走 meta 而不是响应头：file:// 页面不会触发 onHeadersReceived。
+      注意这里没有 'unsafe-inline'，所以样式只能写在 css 文件里，
+      不能用 style="..." 内联写法（JS 通过 CSSOM 设置 style 属性不受限）。
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>StudyDesk</title>
+    <script src="theme-boot.js"></script>
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/lens.css" />
+    <link rel="stylesheet" href="styles/themes.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-dot" id="brand-dot"></span>
+          <span class="brand-name">StudyDesk</span>
+        </div>
+        <nav class="nav">
+          <span class="nav-lens" id="nav-lens" aria-hidden="true"></span>
+          <button class="nav-item is-active" type="button" data-page="timer" data-tip="计时">计时</button>
+          <button class="nav-item" type="button" data-page="tasks" data-tip="任务">任务</button>
+          <button class="nav-item" type="button" data-page="stats" data-tip="统计">统计</button>
+          <button class="nav-item" type="button" data-page="history" data-tip="历史">历史</button>
+          <button class="nav-item" type="button" data-page="settings" data-tip="设置">设置</button>
+        </nav>
+        <p class="sidebar-note" id="sidebar-note"></p>
+      </aside>
+
+      <main class="main">
+        <!-- ================= 计时页 ================= -->
+        <section id="page-timer">
+          <header class="main-header">
+            <h1>计时</h1>
+            <div class="header-stats">
+              <div class="stat">
+                <span class="stat-value" id="stat-today">0 分钟</span>
+                <span class="stat-label">今日</span>
+              </div>
+              <div class="stat">
+                <span class="stat-value" id="stat-streak">0 天</span>
+                <span class="stat-label">连续</span>
+              </div>
+            </div>
+          </header>
+
+          <p class="banner" id="banner" hidden></p>
+
+          <section class="card timer-card" id="timer-card">
+            <div class="timer-visual">
+              <svg class="timer-ring" viewBox="0 0 240 240" aria-hidden="true">
+                <circle class="ring-track" cx="120" cy="120" r="108" />
+                <circle class="ring-fill" id="timer-ring-fill" cx="120" cy="120" r="108" />
+              </svg>
+              <div class="timer-display" id="timer-display">00:00:00</div>
+            </div>
+
+            <div class="timer-meta">
+              <span class="dot" id="timer-dot"></span>
+              <span id="timer-state">未开始</span>
+              <span class="sep">·</span>
+              <span id="timer-session">本次 0 秒</span>
+              <button class="tip-mark" type="button" data-tip="每 30 秒落盘一次，强杀进程也不会丢时长" aria-label="说明">?</button>
+            </div>
+
+            <div class="timer-actions">
+              <button class="btn btn-primary" type="button" id="btn-start">开始学习</button>
+              <button class="btn" type="button" id="btn-pause" hidden>暂停</button>
+              <button class="btn btn-ghost" type="button" id="btn-stop" hidden>结束本次</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>
+              任务
+              <button class="tip-mark" type="button" data-tip="选中任务后开始计时，这一段的时长会记到该任务上；正在计时的那一段不能中途换任务" aria-label="说明">?</button>
+            </h2>
+            <div class="field-row">
+              <label class="field field-grow">
+                <span>这次学什么</span>
+                <select id="timer-task"></select>
+              </label>
+            </div>
+            <p class="note" id="timer-task-note"></p>
+          </section>
+
+          <section class="card">
+            <h2>
+              今日进度
+              <button class="tip-mark" type="button" data-tip="达到每日打卡线后算打卡，分母包含没学的日子" aria-label="说明">?</button>
+            </h2>
+            <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="progress">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <p class="progress-text" id="progress-text">0 秒 / 30 分钟打卡线</p>
+          </section>
+
+          <section class="card">
+            <h2>提醒</h2>
+            <p class="progress-text" id="reminder-summary">读取中…</p>
+            <div class="row-actions">
+              <button class="btn" type="button" id="btn-snooze-hour">推迟 1 小时</button>
+              <button class="btn" type="button" id="btn-pause-day">今天暂停</button>
+              <button class="btn btn-ghost" type="button" id="btn-resume-day">恢复提醒</button>
+            </div>
+          </section>
+
+          <details class="card diag">
+            <summary>诊断</summary>
+            <ul class="check-list" id="checks">
+              <li class="check is-pending">正在检测…</li>
+            </ul>
+            <dl class="kv" id="runtime">
+              <div class="kv-row"><dt>状态</dt><dd>读取中…</dd></div>
+            </dl>
+          </details>
+        </section>
+
+        <!-- ================= 任务页 ================= -->
+        <section id="page-tasks" hidden>
+          <header class="main-header">
+            <h1>
+              任务
+              <button class="tip-mark" type="button" data-tip="拖行首可调顺序 · 点子步骤展开拆解 · 勾掉的任务留作完成记录 · 归档清单可在左侧勾选后恢复" aria-label="说明">?</button>
+            </h1>
+            <div class="header-stats">
+              <div class="stat">
+                <span class="stat-value" id="task-open-count">0</span>
+                <span class="stat-label">未完成</span>
+              </div>
+              <div class="stat">
+                <span class="stat-value" id="task-today-count">0</span>
+                <span class="stat-label">今天到期</span>
+              </div>
+            </div>
+          </header>
+
+          <p class="banner" id="tasks-banner" hidden></p>
+
+          <div class="task-layout">
+            <aside class="card task-side">
+              <h2>清单</h2>
+              <div class="list-items" id="list-items"></div>
+
+              <div class="list-add">
+                <input type="text" id="new-list-name" maxlength="60" placeholder="新清单" />
+                <button class="btn btn-mini" type="button" id="btn-new-list">新建</button>
+              </div>
+
+              <label class="field-check">
+                <input type="checkbox" id="show-archived-lists" />
+                <span>归档（<span id="archived-list-count">0</span>）</span>
+              </label>
+            </aside>
+
+            <div class="task-main">
+              <section class="card">
+                <div class="task-add">
+                  <input type="text" id="new-task-title" maxlength="120" placeholder="要做什么？" />
+                  <input type="number" id="new-task-estimate" min="0" max="1440" step="5" placeholder="分钟" />
+                  <input type="date" id="new-task-due" />
+                  <select id="new-task-priority">
+                    <option value="high">高</option>
+                    <option value="mid" selected>中</option>
+                    <option value="low">低</option>
+                  </select>
+                  <select id="new-task-repeat">
+                    <option value="none">不重复</option>
+                    <option value="daily">每天</option>
+                    <option value="weekdays">工作日</option>
+                    <option value="weekly">每周</option>
+                  </select>
+                  <button class="btn btn-primary" type="button" id="btn-add-task">添加</button>
+                </div>
+              </section>
+
+              <section class="card">
+                <h2>
+                  <span id="task-list-name">未选择清单</span>
+                  <span class="card-sub" id="task-list-sum">0 个未完成</span>
+                </h2>
+                <div class="filter-bar" id="task-filters" role="group" aria-label="筛选任务">
+                  <button class="filter-pill is-active" type="button" data-filter="all">
+                    全部<span class="filter-count" data-count="all">0</span>
+                  </button>
+                  <button class="filter-pill" type="button" data-filter="today">
+                    今天<span class="filter-count" data-count="today">0</span>
+                  </button>
+                  <button class="filter-pill" type="button" data-filter="week">
+                    本周<span class="filter-count" data-count="week">0</span>
+                  </button>
+                  <button class="filter-pill" type="button" data-filter="late">
+                    逾期<span class="filter-count" data-count="late">0</span>
+                  </button>
+                </div>
+                <div class="task-rows" id="task-rows"></div>
+                <p class="note" id="task-empty-hint" hidden>这个清单还没有任务</p>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= 统计页 ================= -->
+        <section id="page-stats" hidden>
+          <header class="main-header">
+            <h1>
+              统计
+              <button class="tip-mark" type="button" data-tip="全部由学习记录实时算出；把光标移到图形上，透镜会放大并显示当天明细" aria-label="说明">?</button>
+            </h1>
+          </header>
+
+          <p class="banner" id="stats-empty" hidden>还没有记录</p>
+
+          <div class="stat-grid">
+            <div class="stat-card">
+              <span class="stat-value" id="stat-total">0 分钟</span>
+              <span class="stat-label">累计</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="stat-average">0 分钟</span>
+              <span class="stat-label">日均</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="stat-streak-big">0 天</span>
+              <span class="stat-label">连续</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="stat-week">0 分钟</span>
+              <span class="stat-label">本周</span>
+            </div>
+          </div>
+
+          <section class="card">
+            <h2>
+              热力图
+              <span class="card-sub" id="heat-range">最近 17 周</span>
+              <button class="tip-mark" type="button" data-tip="每格一天，颜色越亮学得越久；周数随窗口宽度自动调整" aria-label="说明">?</button>
+            </h2>
+            <div class="lens-area" data-lens data-lens-zoom="2.4">
+              <div data-lens-source>
+                <div class="heat-months" id="heat-months"></div>
+                <div class="heatmap" id="heatmap"></div>
+              </div>
+            </div>
+            <div class="heat-legend">
+              <i class="heat-cell l0"></i>
+              <i class="heat-cell l1"></i>
+              <i class="heat-cell l2"></i>
+              <i class="heat-cell l3"></i>
+              <i class="heat-cell l4"></i>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>
+              本周
+              <button class="tip-mark" type="button" data-tip="周一到周日；细灰线表示那天没学" aria-label="说明">?</button>
+            </h2>
+            <div class="lens-area" data-lens data-lens-zoom="1.9">
+              <div data-lens-source>
+                <div class="week-bars" id="week-bars"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>
+              按星期平均
+              <button class="tip-mark" type="button" data-tip="分母包含 0 分钟的日子" aria-label="说明">?</button>
+            </h2>
+            <div class="lens-area" data-lens data-lens-zoom="1.7">
+              <div data-lens-source>
+                <div class="weekday-bars" id="weekday-bars"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>峰值</h2>
+            <div class="lens-area" data-lens data-lens-zoom="1.8">
+              <div data-lens-source>
+                <ol class="top-list" id="top-days"></ol>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- ================= 历史页 ================= -->
+        <section id="page-history" hidden>
+          <header class="main-header">
+            <h1>
+              历史
+              <button class="tip-mark" type="button" data-tip="删除是软删：记录留墓碑，以后做云同步时不会复活" aria-label="说明">?</button>
+            </h1>
+          </header>
+
+          <p class="banner" id="history-banner" hidden></p>
+
+          <section class="card">
+            <h2>
+              补录
+              <button class="tip-mark" type="button" data-tip="结束早于开始时按跨到第二天处理：23:50 → 00:20 会拆成昨天 10 分钟、今天 20 分钟" aria-label="说明">?</button>
+            </h2>
+            <div class="field-row">
+              <label class="field">
+                <span>日期</span>
+                <input type="date" id="add-date" />
+              </label>
+              <label class="field">
+                <span>开始</span>
+                <input type="time" id="add-start" value="09:00" />
+              </label>
+              <label class="field">
+                <span>结束</span>
+                <input type="time" id="add-end" value="10:00" />
+              </label>
+              <label class="field field-grow">
+                <span>备注</span>
+                <input type="text" id="add-note" maxlength="200" placeholder="选填" />
+              </label>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-primary" type="button" id="btn-add-segment">补录</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>记录</h2>
+            <div class="history-list" id="history-list"></div>
+          </section>
+        </section>
+
+        <!-- ================= 设置页 ================= -->
+        <section id="page-settings" hidden>
+          <header class="main-header">
+            <h1>设置</h1>
+          </header>
+
+          <p class="banner" id="settings-banner" hidden></p>
+
+          <section class="card">
+            <h2>外观</h2>
+            <div class="theme-grid" id="theme-grid"></div>
+          </section>
+
+          <section class="card">
+            <h2>
+              提醒时段
+              <button class="tip-mark" type="button" data-tip="槽位从开始时间往后数：07:00 开始、间隔 30 → 第一次提醒 07:30" aria-label="说明">?</button>
+            </h2>
+            <div class="win-list" id="win-list"></div>
+            <div class="row-actions">
+              <button class="btn btn-ghost" type="button" id="btn-add-window">新增时段</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>打卡</h2>
+            <div class="field-row">
+              <label class="field">
+                <span>每日打卡线（分钟）</span>
+                <input type="number" id="input-threshold" min="1" max="600" step="1" />
+              </label>
+              <label class="field">
+                <span>「稍后」时长（分钟）</span>
+                <input type="number" id="input-snooze" min="1" max="60" step="1" />
+              </label>
+            </div>
+            <label class="field-check">
+              <input type="checkbox" id="input-grace" />
+              <span>今日宽限</span>
+            </label>
+          </section>
+
+          <section class="card">
+            <h2>语录</h2>
+            <textarea id="input-quotes" rows="7" spellcheck="false"></textarea>
+          </section>
+
+          <section class="card">
+            <h2>
+              数据与迁移
+              <button class="tip-mark" type="button" data-tip="导出为 AES-256-GCM 加密的 .studydesk 文件；密码丢了没有任何找回办法" aria-label="说明">?</button>
+            </h2>
+
+            <div class="data-block">
+              <h3>导出</h3>
+              <div class="field-row">
+                <label class="field">
+                  <span>设置密码（至少 8 位）</span>
+                  <input type="password" id="input-export-password" autocomplete="new-password" />
+                </label>
+                <label class="field">
+                  <span>再输一次</span>
+                  <input type="password" id="input-export-password2" autocomplete="new-password" />
+                </label>
+              </div>
+              <div class="row-actions">
+                <button class="btn btn-primary" type="button" id="btn-export">导出到文件…</button>
+              </div>
+            </div>
+
+            <div class="data-block">
+              <h3>
+                导入
+                <button class="tip-mark" type="button" data-tip="合并按记录更新时间取新的，同一文件导两次不会多出记录；覆盖前自动备份到 backups/pre-import-*.json" aria-label="说明">?</button>
+              </h3>
+              <div class="field-row">
+                <label class="field">
+                  <span>文件的密码</span>
+                  <input type="password" id="input-import-password" autocomplete="current-password" />
+                </label>
+                <label class="field">
+                  <span>方式</span>
+                  <select id="select-import-mode">
+                    <option value="merge">合并 · 按更新时间取新的</option>
+                    <option value="replace">覆盖 · 清空现有数据</option>
+                  </select>
+                </label>
+              </div>
+              <div class="row-actions">
+                <button class="btn btn-ghost" type="button" id="btn-import">选择文件导入…</button>
+              </div>
+            </div>
+          </section>
+
+          <div class="row-actions">
+            <button class="btn btn-primary" type="button" id="btn-save-settings">保存设置</button>
+            <button class="btn btn-ghost" type="button" id="btn-reload-settings">放弃修改</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

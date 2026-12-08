@@ -1,0 +1,25 @@
+/**
+ * theme-boot.js —— 在样式表生效前把主题钉在 <html> 上
+ *
+ * 为什么需要一个单独的普通脚本（不是模块）：
+ *   模块脚本是延迟执行的，等它跑起来页面已经画过一帧了，浅色主题会先闪一下深色。
+ *   这个文件放在 <head> 最前面、同步执行，只做一件事：设一个属性。
+ *
+ * 主题从哪来：preload 把主进程传下来的 --studydesk-theme 挂在 window.studyDesk.bootTheme。
+ * 取不到就退回默认值——首屏颜色不对是小事，脚本报错让整页白屏才是大事。
+ */
+(function () {
+  var KNOWN = ['dark', 'light', 'dusk', 'sepia', 'noir'];
+  var theme = 'dark';
+
+  try {
+    var bridge = window.studyDesk;
+    if (bridge && typeof bridge.bootTheme === 'string' && KNOWN.indexOf(bridge.bootTheme) !== -1) {
+      theme = bridge.bootTheme;
+    }
+  } catch (err) {
+    /* 预加载还没就绪：用默认主题，不抛 */
+  }
+
+  document.documentElement.setAttribute('data-theme', theme);
+})();
