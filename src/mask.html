@@ -9,6 +9,10 @@
     <title>该学习了</title>
     <link rel="stylesheet" href="styles/base.css" />
     <link rel="stylesheet" href="styles/mask.css" />
+    <!-- 颜色令牌全在 themes.css；漏了它 var(--paper) 整条链失效，
+         文字回退成浏览器默认的黑，压在遮罩的深底上什么都看不见。
+         不设 data-theme：遮罩永远是深色界面，取 :root 的夜珀令牌。 -->
+    <link rel="stylesheet" href="styles/themes.css" />
   </head>
   <body>
     <main class="mask">
