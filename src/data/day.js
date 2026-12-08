@@ -60,6 +60,18 @@ export function addDays(key, delta) {
   return dateKey(dt.getTime());
 }
 
+/**
+ * 日期键加减月份，日期超出目标月份时钳到月末（1/31 + 1 个月 → 2/28）。
+ * 用本地正午构造，和 addDays 一样避开夏令时把午夜跳过的问题。
+ */
+export function addMonths(key, delta) {
+  const [y, m, d] = key.split('-').map(Number);
+  const first = new Date(y, m - 1 + delta, 1, 12, 0, 0, 0);
+  const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0, 12, 0, 0, 0).getDate();
+  first.setDate(Math.min(d, daysInMonth));
+  return dateKey(first.getTime());
+}
+
 function utcNoon(key) {
   const [y, m, d] = key.split('-').map(Number);
   return Date.UTC(y, m - 1, d, 12);

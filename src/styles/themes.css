@@ -71,7 +71,13 @@
   --surface-strong: rgba(239, 233, 223, 0.075);
   --field-bg: rgba(0, 0, 0, 0.24);
 
-  --glass-bg: rgba(239, 233, 223, 0.042);
+  /* 玻璃底色的 rgb + 浓度：外观面板只改 --glass-multiplier（100 = 主题默认） */
+  --glass-base-rgb: 30, 30, 36;
+  --glass-default-alpha: 0.42;
+  --glass-alpha: clamp(0, calc(var(--glass-default-alpha) * var(--glass-multiplier, 1)), 0.92);
+  --sidebar-bg: rgba(var(--glass-base-rgb), clamp(0, calc(var(--glass-alpha) * 1.15), 0.96));
+  --wallpaper-tint-rgb: 8, 8, 11;
+  --glass-bg: rgba(var(--glass-base-rgb), var(--glass-alpha));
   --glass-blur: blur(20px) saturate(1.35) brightness(1.05);
   --glass-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.13),
@@ -142,7 +148,12 @@
   --surface-strong: rgba(33, 29, 24, 0.07);
   --field-bg: rgba(255, 255, 255, 0.72);
 
-  --glass-bg: rgba(255, 255, 255, 0.56);
+  --glass-base-rgb: 255, 255, 255;
+  --glass-default-alpha: 0.56;
+  --glass-alpha: clamp(0, calc(var(--glass-default-alpha) * var(--glass-multiplier, 1)), 0.92);
+  --sidebar-bg: rgba(var(--glass-base-rgb), clamp(0, calc(var(--glass-alpha) * 1.15), 0.96));
+  --wallpaper-tint-rgb: 242, 239, 232;
+  --glass-bg: rgba(var(--glass-base-rgb), var(--glass-alpha));
   --glass-blur: blur(20px) saturate(1.25) brightness(1.02);
   --glass-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
@@ -232,7 +243,12 @@
   --surface-strong: rgba(223, 231, 247, 0.08);
   --field-bg: rgba(2, 6, 16, 0.3);
 
-  --glass-bg: rgba(180, 205, 255, 0.055);
+  --glass-base-rgb: 26, 38, 62;
+  --glass-default-alpha: 0.48;
+  --glass-alpha: clamp(0, calc(var(--glass-default-alpha) * var(--glass-multiplier, 1)), 0.92);
+  --sidebar-bg: rgba(var(--glass-base-rgb), clamp(0, calc(var(--glass-alpha) * 1.15), 0.96));
+  --wallpaper-tint-rgb: 10, 16, 32;
+  --glass-bg: rgba(var(--glass-base-rgb), var(--glass-alpha));
   --glass-blur: blur(22px) saturate(1.3) brightness(1.04);
   --glass-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
@@ -303,7 +319,12 @@
   --surface-strong: rgba(45, 36, 25, 0.075);
   --field-bg: rgba(255, 250, 238, 0.62);
 
-  --glass-bg: rgba(255, 250, 238, 0.5);
+  --glass-base-rgb: 255, 250, 238;
+  --glass-default-alpha: 0.5;
+  --glass-alpha: clamp(0, calc(var(--glass-default-alpha) * var(--glass-multiplier, 1)), 0.92);
+  --sidebar-bg: rgba(var(--glass-base-rgb), clamp(0, calc(var(--glass-alpha) * 1.15), 0.96));
+  --wallpaper-tint-rgb: 236, 224, 201;
+  --glass-bg: rgba(var(--glass-base-rgb), var(--glass-alpha));
   --glass-blur: blur(18px) saturate(1.15);
   --glass-shadow:
     inset 0 1px 0 rgba(255, 250, 240, 0.9),
@@ -386,7 +407,12 @@
   --surface-strong: rgba(245, 245, 245, 0.085);
   --field-bg: rgba(255, 255, 255, 0.05);
 
-  --glass-bg: rgba(245, 245, 245, 0.05);
+  --glass-base-rgb: 24, 24, 24;
+  --glass-default-alpha: 0.5;
+  --glass-alpha: clamp(0, calc(var(--glass-default-alpha) * var(--glass-multiplier, 1)), 0.92);
+  --sidebar-bg: rgba(var(--glass-base-rgb), clamp(0, calc(var(--glass-alpha) * 1.15), 0.96));
+  --wallpaper-tint-rgb: 0, 0, 0;
+  --glass-bg: rgba(var(--glass-base-rgb), var(--glass-alpha));
   --glass-blur: blur(20px) saturate(1.2);
   --glass-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
@@ -497,4 +523,154 @@
   border-radius: 50%;
   background: var(--warm);
   vertical-align: middle;
+}
+
+/* ---------------------------------------------------------------- *
+ * 外观面板：自定义颜色 / 背景图 / 玻璃质感
+ * ---------------------------------------------------------------- */
+
+.appearance-pane {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.appearance-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.appearance-title {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.appearance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.appearance-field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.appearance-field > span:first-child {
+  white-space: nowrap;
+}
+
+.appearance-value {
+  min-width: 46px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+input[type='color'].appearance-color {
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--field-bg);
+  cursor: pointer;
+}
+
+input[type='color'].appearance-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type='color'].appearance-color::-webkit-color-swatch {
+  border: none;
+  border-radius: 7px;
+}
+
+input[type='range'].appearance-range {
+  width: 148px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--warm);
+  cursor: pointer;
+}
+
+.wallpaper-preview {
+  width: 54px;
+  height: 38px;
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  background-size: cover;
+  background-position: center;
+  background-image: none;
+}
+
+.wallpaper-preview.is-empty {
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  color: var(--text-faint);
+}
+
+.material-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.material-option {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 132px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: border-color var(--dur) ease, background var(--dur) ease;
+}
+
+.material-option:hover {
+  border-color: rgba(var(--warm-rgb), 0.45);
+}
+
+.material-option.is-active {
+  border-color: rgba(var(--warm-rgb), 0.8);
+  background: rgba(var(--warm-rgb), 0.08);
+  color: var(--paper);
+}
+
+.material-name {
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.material-hint {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-faint);
+}
+
+.appearance-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-faint);
 }

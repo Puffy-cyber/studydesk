@@ -18,6 +18,8 @@
     <link rel="stylesheet" href="styles/themes.css" />
   </head>
   <body>
+    <!-- 背景图：固定在最底层，玻璃卡片透过它取景。内容为空时纯透明 -->
+    <div class="wallpaper" id="wallpaper" aria-hidden="true"></div>
     <div class="shell">
       <aside class="sidebar">
         <div class="brand">
@@ -172,12 +174,17 @@
                     <option value="mid" selected>中</option>
                     <option value="low">低</option>
                   </select>
-                  <select id="new-task-repeat">
-                    <option value="none">不重复</option>
-                    <option value="daily">每天</option>
-                    <option value="weekdays">工作日</option>
-                    <option value="weekly">每周</option>
-                  </select>
+                  <span class="repeat-cell">
+                    <select id="new-task-repeat">
+                      <option value="none">不重复</option>
+                      <option value="daily">每天</option>
+                      <option value="weekdays">工作日</option>
+                      <option value="weekly">每周</option>
+                      <option value="monthly">每月</option>
+                      <option value="everyN">隔 N 天</option>
+                    </select>
+                    <input type="number" id="new-task-every" min="2" max="30" step="1" value="3" title="隔几天重复一次" hidden />
+                  </span>
                   <button class="btn btn-primary" type="button" id="btn-add-task">添加</button>
                 </div>
               </section>
@@ -200,6 +207,9 @@
                   <button class="filter-pill" type="button" data-filter="late">
                     逾期<span class="filter-count" data-count="late">0</span>
                   </button>
+                  <button class="filter-pill filter-cross" type="button" data-filter="todayAll" data-tip="所有清单里今天到期和已逾期的任务，含逾期">
+                    今天 · 全清单<span class="filter-count" data-count="todayAll">0</span>
+                  </button>
                 </div>
                 <div class="task-rows" id="task-rows"></div>
                 <p class="note" id="task-empty-hint" hidden>这个清单还没有任务</p>
@@ -213,7 +223,7 @@
           <header class="main-header">
             <h1>
               统计
-              <button class="tip-mark" type="button" data-tip="全部由学习记录实时算出；把光标移到图形上，透镜会放大并显示当天明细" aria-label="说明">?</button>
+              <button class="tip-mark" type="button" data-tip="全部由学习记录实时算出；把光标停在图形上就能看当天明细" aria-label="说明">?</button>
             </h1>
           </header>
 
@@ -244,7 +254,7 @@
               <span class="card-sub" id="heat-range">最近 17 周</span>
               <button class="tip-mark" type="button" data-tip="每格一天，颜色越亮学得越久；周数随窗口宽度自动调整" aria-label="说明">?</button>
             </h2>
-            <div class="lens-area" data-lens data-lens-zoom="2.4">
+            <div class="lens-area">
               <div data-lens-source>
                 <div class="heat-months" id="heat-months"></div>
                 <div class="heatmap" id="heatmap"></div>
@@ -264,7 +274,7 @@
               本周
               <button class="tip-mark" type="button" data-tip="周一到周日；细灰线表示那天没学" aria-label="说明">?</button>
             </h2>
-            <div class="lens-area" data-lens data-lens-zoom="1.9">
+            <div class="lens-area">
               <div data-lens-source>
                 <div class="week-bars" id="week-bars"></div>
               </div>
@@ -276,7 +286,7 @@
               按星期平均
               <button class="tip-mark" type="button" data-tip="分母包含 0 分钟的日子" aria-label="说明">?</button>
             </h2>
-            <div class="lens-area" data-lens data-lens-zoom="1.7">
+            <div class="lens-area">
               <div data-lens-source>
                 <div class="weekday-bars" id="weekday-bars"></div>
               </div>
@@ -285,7 +295,7 @@
 
           <section class="card">
             <h2>峰值</h2>
-            <div class="lens-area" data-lens data-lens-zoom="1.8">
+            <div class="lens-area">
               <div data-lens-source>
                 <ol class="top-list" id="top-days"></ol>
               </div>
@@ -347,8 +357,64 @@
           <p class="banner" id="settings-banner" hidden></p>
 
           <section class="card">
-            <h2>外观</h2>
+            <h2>
+              外观
+              <button class="tip-mark" type="button" data-tip="改动即时生效，不用点保存；背景图会压到 1600px 后存进数据文件" aria-label="说明">?</button>
+            </h2>
             <div class="theme-grid" id="theme-grid"></div>
+
+            <div class="appearance-pane">
+              <div class="appearance-section">
+                <h3 class="appearance-title">自定义颜色</h3>
+                <div class="appearance-row">
+                  <label class="appearance-field">
+                    <span>强调色</span>
+                    <input type="color" class="appearance-color" id="input-accent" />
+                    <button class="btn btn-mini" type="button" id="btn-accent-reset">跟随主题</button>
+                  </label>
+                  <label class="appearance-field">
+                    <span>背景色</span>
+                    <input type="color" class="appearance-color" id="input-bg" />
+                    <button class="btn btn-mini" type="button" id="btn-bg-reset">跟随主题</button>
+                  </label>
+                </div>
+              </div>
+
+              <div class="appearance-section">
+                <h3 class="appearance-title">背景图片</h3>
+                <div class="appearance-row">
+                  <span class="wallpaper-preview is-empty" id="wallpaper-preview">—</span>
+                  <button class="btn btn-mini" type="button" id="btn-pick-wallpaper">选择图片…</button>
+                  <button class="btn btn-mini btn-ghost" type="button" id="btn-clear-wallpaper">清除</button>
+                  <span class="appearance-value" id="wallpaper-name">未设置</span>
+                </div>
+                <div class="appearance-row">
+                  <label class="appearance-field">
+                    <span>压暗</span>
+                    <input type="range" class="appearance-range" id="input-wallpaper-dim" min="0" max="80" step="1" />
+                    <span class="appearance-value" id="wallpaper-dim-value">35%</span>
+                  </label>
+                  <label class="appearance-field">
+                    <span>柔化</span>
+                    <input type="range" class="appearance-range" id="input-wallpaper-blur" min="0" max="24" step="1" />
+                    <span class="appearance-value" id="wallpaper-blur-value">0px</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="appearance-section">
+                <h3 class="appearance-title">玻璃质感</h3>
+                <div class="material-grid" id="material-grid"></div>
+                <div class="appearance-row">
+                  <label class="appearance-field">
+                    <span>面板浓度</span>
+                    <input type="range" class="appearance-range" id="input-glass" min="0" max="200" step="5" />
+                    <span class="appearance-value" id="glass-value">100%</span>
+                  </label>
+                </div>
+                <p class="appearance-note">浓度调低（或选「通透」），下方的背景色和图片就会从卡片里透出来。</p>
+              </div>
+            </div>
           </section>
 
           <section class="card">

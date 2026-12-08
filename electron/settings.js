@@ -8,6 +8,7 @@
  * 不 import electron，可以单测。
  */
 import { normalizeTheme } from '../src/data/themes.js';
+import { sanitizeAppearance } from '../src/data/appearance.js';
 import { createDefaultSettings, validateDocument } from './storage.js';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -106,6 +107,9 @@ export function sanitizeSettings(payload, base = createDefaultSettings()) {
     checkinThresholdMin: clampInt(source.checkinThresholdMin, 1, 600, base.checkinThresholdMin),
     snoozeMinutes: clampInt(source.snoozeMinutes, 1, 60, base.snoozeMinutes),
     theme: normalizeTheme(source.theme ?? base.theme),
+    // 外观有独立通道即时保存；表单保存时也要带着走，否则一次「保存设置」
+    // 会把刚换的强调色 / 背景图回滚掉。导入的配置同样在这里被白名单清洗。
+    appearance: sanitizeAppearance(source.appearance ?? base.appearance),
     streakTodayGrace: source.streakTodayGrace !== false,
     respondSkipsNext: source.respondSkipsNext === true,
     // 暂停状态不跟着设置页走：它有独立的入口，避免保存设置时把"今天暂停"顺手清掉

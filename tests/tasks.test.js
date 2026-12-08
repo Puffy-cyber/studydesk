@@ -246,6 +246,48 @@ test('重复日期：工作日跳过周末，落下的次数会补到不早于�
   assert.ok(weekly > '2026-12-08' && weekly <= '2026-12-15', `weekly 落点不对：${weekly}`);
 });
 
+test('每月重复：按原始日号往后跳，月末自动钳到当月最后一天', () => {
+  assert.equal(nextRepeatDate('2026-12-08', 'monthly', '2026-12-08'), '2027-01-08');
+  // 1/31 的月度任务：2 月只有 28 天，下一条落在 2/28，但 3 月要回到 31
+  assert.equal(nextRepeatDate('2026-01-31', 'monthly', '2026-01-31'), '2026-02-28');
+  assert.equal(nextRepeatDate('2026-01-31', 'monthly', '2026-02-28'), '2026-03-31');
+  // 拖了半年才完成：不能生成一条已经过期的
+  const late = nextRepeatDate('2026-01-31', 'monthly', '2026-07-15');
+  assert.ok(late > '2026-07-15' && late.endsWith('-31'), `落点不对：${late}`);
+});
+
+test('隔 N 天：累计到最近的将来那次，N 被钳在 2..30', () => {
+  assert.equal(nextRepeatDate('2026-12-08', 'everyN', '2026-12-08', 3), '2026-12-11');
+  assert.equal(nextRepeatDate('2026-12-08', 'everyN', '2026-12-09', 3), '2026-12-11');
+  assert.equal(nextRepeatDate('2026-12-08', 'everyN', '2026-12-20', 3), '2026-12-23');
+  // 脏 N：0/负数按最小值 2，超大按 30
+  assert.equal(nextRepeatDate('2026-12-08', 'everyN', '2026-12-08', 0), '2026-12-10');
+  assert.equal(nextRepeatDate('2026-12-08', 'everyN', '2026-12-08', 999), '2027-01-07');
+});
+
+test('重复规则写进任务：everyN 存 N，其它规则不存', async () => {
+  const h = await makeStore();
+  try {
+    const list = await seed(h);
+    const every = await h.store.createTask({ listId: list.id, title: '背单词', repeat: 'everyN', repeatEvery: 4 });
+    assert.equal(every.task.repeatEvery, 4);
+
+    const monthly = await h.store.createTask({ listId: list.id, title: '交房租', repeat: 'monthly' });
+    assert.equal(monthly.task.repeatEvery, 0);
+
+    await assert.rejects(
+      () => h.store.createTask({ listId: list.id, title: 'x', repeat: 'everyN', repeatEvery: 1 }),
+      /N 要在/,
+    );
+
+    // 改成 everyN 但不给 N：用默认的 2，而不是留个 0 以后算不出来
+    const res = await h.store.updateTask({ id: monthly.task.id, repeat: 'everyN' });
+    assert.equal(res.task.repeatEvery, 2);
+  } finally {
+    await h.cleanup();
+  }
+});
+
 /* ---------------- 排序 / 删除 ---------------- */
 
 test('拖拽：把第三条拖到第一条前面，顺序真的变了', async () => {

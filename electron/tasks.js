@@ -27,7 +27,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { stepTotals, taskTotals } from '../src/data/aggregate.js';
-import { addDays, dateKey, diffDays, weekdayISO } from '../src/data/day.js';
+import { addDays, addMonths, dateKey, diffDays, weekdayISO } from '../src/data/day.js';
 
 export const MAX_TITLE_LEN = 120;
 export const MAX_NOTE_LEN = 1000;
@@ -40,7 +40,10 @@ export const ORDER_GAP = 1000;
 export const ARCHIVE_AFTER_DAYS = 30;
 
 export const PRIORITIES = Object.freeze(['low', 'mid', 'high']);
-export const REPEATS = Object.freeze(['none', 'daily', 'weekdays', 'weekly']);
+export const REPEATS = Object.freeze(['none', 'daily', 'weekdays', 'weekly', 'monthly', 'everyN']);
+/** 隔 N 天的 N：2..30。太长的间隔用「每月」更直观 */
+export const REPEAT_EVERY_MIN = 2;
+export const REPEAT_EVERY_MAX = 30;
 export const TASK_STATUS = Object.freeze(['todo', 'done']);
 
 export class TaskError extends Error {
@@ -99,8 +102,18 @@ function toPriority(value) {
 
 function toRepeat(value) {
   if (value == null || value === '') return 'none';
-  if (!REPEATS.includes(value)) fail('重复规则只能是 none / daily / weekdays / weekly');
+  if (!REPEATS.includes(value)) fail(`重复规则只能是 ${REPEATS.join(' / ')}`);
   return value;
+}
+
+/** 只有 everyN 用到；其它规则一律存 0，避免一条没人用的字段到处漂 */
+function toRepeatEvery(value, repeat) {
+  if (repeat !== 'everyN') return 0;
+  const n = Math.trunc(Number(value));
+  if (!Number.isFinite(n) || n < REPEAT_EVERY_MIN || n > REPEAT_EVERY_MAX) {
+    fail(`「隔 N 天」的 N 要在 ${REPEAT_EVERY_MIN}–${REPEAT_EVERY_MAX} 之间`);
+  }
+  return n;
 }
 
 function toSteps(value, at) {
@@ -144,20 +157,37 @@ function nextWeekday(key) {
  * 保证结果**晚于今天**——隔了五天再点完成，不该生成一条已经过期、
  * 或者今天就又得交一次的任务。
  *
- * 三种重复都直接算，不做"逐天往后试"的循环：
+ * 五种重复都直接算，不做"逐天往后试"的循环：
  * 一条 2023 年的每日任务拖到 2026 年完成，逐天试要循环一千多次。
+ *
+ * @param {number} [every] repeat='everyN' 时的间隔天数（2..30）
  */
-export function nextRepeatDate(fromKey, repeat, todayKey = fromKey) {
+export function nextRepeatDate(fromKey, repeat, todayKey = fromKey, every = 2) {
   if (!REPEATS.includes(repeat) || repeat === 'none') return null;
 
   if (repeat === 'daily') {
     return addDays(fromKey > todayKey ? fromKey : todayKey, 1);
   }
 
-  if (repeat === 'weekly') {
+  if (repeat === 'weekly' || repeat === 'everyN') {
+    const step = repeat === 'weekly'
+      ? 7
+      : Math.min(REPEAT_EVERY_MAX, Math.max(REPEAT_EVERY_MIN, Math.trunc(Number(every)) || REPEAT_EVERY_MIN));
     const gap = diffDays(fromKey, todayKey);
-    const weeks = gap >= 0 ? Math.floor(gap / 7) + 1 : 1;
-    return addDays(fromKey, weeks * 7);
+    const periods = gap >= 0 ? Math.floor(gap / step) + 1 : 1;
+    return addDays(fromKey, periods * step);
+  }
+
+  if (repeat === 'monthly') {
+    // 始终从原始日期按整月数往后跳，保留「每月 31 号」这种语义；
+    // 如果先跳一个月再从钳过的月末继续跳，31 → 28 → 28 就丢了原来的日子。
+    let months = 1;
+    let cursor = addMonths(fromKey, months);
+    while (cursor <= todayKey && months < 2400) {
+      months += 1;
+      cursor = addMonths(fromKey, months);
+    }
+    return cursor;
   }
 
   // 工作日：从较晚的那天开始，跳过周末
@@ -290,6 +320,7 @@ export function createTaskStore({ storage, now = Date.now } = {}) {
       dueDate: toDueDate(payload.dueDate),
       priority: toPriority(payload.priority),
       repeat: toRepeat(payload.repeat),
+      repeatEvery: toRepeatEvery(payload.repeatEvery ?? REPEAT_EVERY_MIN, toRepeat(payload.repeat)),
       steps: toSteps(payload.steps, at),
       order: maxOrder((doc.tasks ?? []).filter((t) => t && t.listId === listId && t.deletedAt == null)) + ORDER_GAP,
       status: 'todo',
@@ -329,6 +360,12 @@ export function createTaskStore({ storage, now = Date.now } = {}) {
       if (payload.dueDate !== undefined) target.dueDate = toDueDate(payload.dueDate);
       if (payload.priority !== undefined) target.priority = toPriority(payload.priority);
       if (payload.repeat !== undefined) target.repeat = toRepeat(payload.repeat);
+      if (payload.repeat !== undefined || payload.repeatEvery !== undefined) {
+        const raw = payload.repeatEvery !== undefined
+          ? payload.repeatEvery
+          : (target.repeatEvery || REPEAT_EVERY_MIN);
+        target.repeatEvery = toRepeatEvery(raw, target.repeat);
+      }
       if (payload.steps !== undefined) target.steps = toSteps(payload.steps, at);
 
       target.updatedAt = at;
@@ -375,9 +412,10 @@ export function createTaskStore({ storage, now = Date.now } = {}) {
       title: source.title,
       note: source.note,
       estimateMin: source.estimateMin,
-      dueDate: nextRepeatDate(base, source.repeat, todayKey),
+      dueDate: nextRepeatDate(base, source.repeat, todayKey, source.repeatEvery || REPEAT_EVERY_MIN),
       priority: source.priority,
       repeat: source.repeat,
+      repeatEvery: source.repeatEvery || 0,
       // 步骤保留文本、清掉勾：新的一次要从头做
       steps: (source.steps ?? []).map((s) => ({
         id: randomUUID(),

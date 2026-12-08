@@ -32,4 +32,23 @@
   } catch (err) {
     /* 同上，不影响首屏 */
   }
+
+  // 外观（强调色 / 背景色 / 玻璃质感）同样要在首帧之前定好，否则会先闪一下
+  // 主题原色。主进程算好「变量 → 值」，这里只需同步写进 <html> 的 CSSOM；
+  // 背景图是 base64，不进 argv，等启动后由 ui/appearance.js 补上。
+  try {
+    var packed = window.studyDesk && window.studyDesk.bootAppearance;
+    if (typeof packed === 'string' && packed.length) {
+      var vars = JSON.parse(atob(packed));
+      if (vars && typeof vars === 'object') {
+        for (var name in vars) {
+          if (Object.prototype.hasOwnProperty.call(vars, name)) {
+            document.documentElement.style.setProperty(name, String(vars[name]));
+          }
+        }
+      }
+    }
+  } catch (err) {
+    /* 外观读不出来最多是默认皮肤，不能让整页白屏 */
+  }
 })();

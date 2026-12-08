@@ -13,13 +13,14 @@
  *   1. 所有文本用 textContent，不用 innerHTML（有静态测试盯着）。
  *   2. 计时数字由「开始时间戳 + 当前时间」算，绝不累加。
  *
- * 透镜层：图标导航 / tooltip / 光学透镜都在这里一次性装好，
+ * 全局层：图标导航 / tooltip / 滚轮调速在这里一次性装好，
  * 页面模块不需要知道它们的存在。
  */
 import { $, createBanner } from './ui/dom.js';
 import { paintNavIcons } from './ui/icons.js';
-import { mountLens } from './ui/lens.js';
 import { mountTooltip } from './ui/tooltip.js';
+import { mountWheelGuard } from './ui/wheel-guard.js';
+import { mountAppearance } from './ui/appearance.js';
 import { mountDiagnostics } from './pages/diagnostics.js';
 import { mountHistoryPage } from './pages/history.js';
 import { mountSettingsPage } from './pages/settings.js';
@@ -71,7 +72,8 @@ async function switchPage(name) {
 
 paintNavIcons();
 mountTooltip();
-mountLens();
+mountWheelGuard();
+mountAppearance({ bridge });
 
 const showBanner = createBanner($('banner'));
 

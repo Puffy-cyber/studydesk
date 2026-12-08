@@ -20,7 +20,21 @@ import { formatDuration } from '../data/aggregate.js';
 import { addDays, dateKey, diffDays, startOfWeekKey } from '../data/day.js';
 
 const PRIORITY_LABEL = { high: '高', mid: '中', low: '低' };
-const REPEAT_LABEL = { daily: '每天', weekdays: '工作日', weekly: '每周' };
+const REPEAT_KEYS = ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'everyN'];
+const REPEAT_LABEL = {
+  none: '不重复',
+  daily: '每天',
+  weekdays: '工作日',
+  weekly: '每周',
+  monthly: '每月',
+  everyN: '隔 N 天',
+};
+
+/** 徽标上的短文案：隔 N 天要把 N 写出来，光写"重复"看不出节奏 */
+function repeatLabel(task) {
+  if (task.repeat === 'everyN') return `隔 ${task.repeatEvery || 2} 天`;
+  return REPEAT_LABEL[task.repeat] || '重复';
+}
 
 /** 'YYYY-MM-DD' → 人看的短日期；今天/明天单独说 */
 function dueText(key, today) {
@@ -55,6 +69,7 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
     newDue: $('new-task-due'),
     newPriority: $('new-task-priority'),
     newRepeat: $('new-task-repeat'),
+    newEvery: $('new-task-every'),
     addBtn: $('btn-add-task'),
     filters: $('task-filters'),
   };
@@ -64,7 +79,7 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
   let board = { lists: [], tasks: [], totals: {}, stepTotals: {}, archivedLists: 0 };
   let selectedListId = null;
   let showArchived = false;
-  /** 当前筛选档：all | today | week | late */
+  /** 当前筛选档：all | today | week | late | todayAll（跨清单的今天） */
   let filter = 'all';
   /** 计时器此刻挂着谁——子步骤上的"计时中"指示灯要用 */
   let timerState = null;
@@ -99,8 +114,12 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
     return task.dueDate >= weekStart && task.dueDate <= addDays(weekStart, 6);
   }
 
-  /** 给筛选条上的四个数字：按当前清单算，不看当前档 */
+  /**
+   * 给筛选条上的数字：前四档按当前清单算，跨清单档按所有可见清单算。
+   * 跨清单「今天」把逾期也算进来——今天该处理的不该因为昨天没做就消失。
+   */
   function filterCounts(list, key) {
+    const visible = new Set(board.lists.filter((l) => !l.archivedAt).map((l) => l.id));
     const tasks = list ? board.tasks.filter((t) => t.listId === list.id) : [];
     const open = tasks.filter((t) => t.status === 'todo');
     const weekStart = startOfWeekKey(key);
@@ -110,7 +129,18 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
       today: open.filter((t) => t.dueDate === key).length,
       week: open.filter((t) => t.dueDate && t.dueDate >= weekStart && t.dueDate <= weekEnd).length,
       late: open.filter((t) => t.dueDate && t.dueDate < key).length,
+      todayAll: board.tasks.filter(
+        (t) => t.status === 'todo' && visible.has(t.listId) && t.dueDate && t.dueDate <= key,
+      ).length,
     };
+  }
+
+  /** 跨清单「今天」：所有未归档清单里，今天到期或已逾期的未完成任务 */
+  function crossTodayTasks(key) {
+    const visible = new Set(board.lists.filter((l) => !l.archivedAt).map((l) => l.id));
+    return board.tasks
+      .filter((t) => t.status === 'todo' && visible.has(t.listId) && t.dueDate && t.dueDate <= key)
+      .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || '') || (a.order ?? 0) - (b.order ?? 0));
   }
 
   function showError(res, fallback) {
@@ -310,12 +340,21 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
     }
 
     const repeat = el('select', 'task-edit-select');
-    for (const key of ['none', 'daily', 'weekdays', 'weekly']) {
-      const option = el('option', '', key === 'none' ? '不重复' : REPEAT_LABEL[key]);
+    for (const key of REPEAT_KEYS) {
+      const option = el('option', '', REPEAT_LABEL[key]);
       option.value = key;
       if (task.repeat === key) option.selected = true;
       repeat.append(option);
     }
+
+    const every = el('input', 'task-edit-every');
+    every.type = 'number';
+    every.min = '2';
+    every.max = '30';
+    every.step = '1';
+    every.value = String(task.repeatEvery || 3);
+    every.hidden = task.repeat !== 'everyN';
+    repeat.addEventListener('change', () => { every.hidden = repeat.value !== 'everyN'; });
 
     const save = el('button', 'btn btn-mini btn-primary', '保存');
     save.type = 'button';
@@ -329,6 +368,7 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
           dueDate: due.value || null,
           priority: priority.value,
           repeat: repeat.value,
+          repeatEvery: every.value,
         }),
       );
       if (res && res.ok) {
@@ -351,7 +391,7 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
     top.append(title, estimate, due);
 
     const bottom = el('div', 'task-edit-row');
-    bottom.append(note, priority, repeat);
+    bottom.append(note, priority, repeat, every);
 
     box.append(top, bottom, actions);
     queueMicrotask(() => title.focus());
@@ -418,10 +458,11 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
     }
   }
 
-  function taskItem(task) {
+  function taskItem(task, { crossList = false } = {}) {
     const item = el('div', `task-item${task.status === 'done' ? ' is-done' : ''}`);
     item.dataset.id = task.id;
-    item.draggable = editingId !== task.id;
+    // 跨清单视图里行不属于同一个清单，拖拽排序没有意义
+    item.draggable = editingId !== task.id && !crossList;
 
     if (editingId === task.id) {
       item.append(editBox(task));
@@ -461,8 +502,8 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
 
     if (task.priority === 'high') titleLine.append(glyph('badge badge-high', '高优先级'));
     if (task.priority === 'low') titleLine.append(glyph('badge badge-low', '低优先级'));
-    if (task.repeat !== 'none') {
-      titleLine.append(glyph('badge badge-repeat', `重复 · ${REPEAT_LABEL[task.repeat] || '重复'}`));
+    if (task.repeat && task.repeat !== 'none') {
+      titleLine.append(glyph('badge badge-repeat', `重复 · ${repeatLabel(task)}`));
     }
 
     const delta = task.dueDate ? diffDays(today(), task.dueDate) : null;
@@ -478,6 +519,11 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
     const spent = glyph('task-spent', `实际投入 ${formatDuration(spentOf(task.id))}`);
     spent.textContent = formatDuration(spentOf(task.id));
     meta.append(estimate, el('span', 'sep', '·'), spent);
+    if (crossList) {
+      const tag = glyph('task-list-tag', '所属清单');
+      tag.textContent = listOf(task.listId)?.name || '已删除清单';
+      meta.append(el('span', 'sep', '·'), tag);
+    }
     if (task.dueDate) {
       const due = glyph('', `截止 ${dueText(task.dueDate, today())}`);
       due.textContent = dueText(task.dueDate, today());
@@ -564,6 +610,9 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
 
   function render() {
     const key = today();
+    const list = selectedList();
+    const isCross = filter === 'todayAll';
+    const counts = filterCounts(list, key);
 
     els.openCount.textContent = String(activeTasks().length);
     els.todayCount.textContent = String(activeTasks().filter((t) => t.dueDate === key).length);
@@ -576,25 +625,29 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
     }
     for (const list of board.lists) els.listItems.append(listRow(list));
 
-    /* 右栏标题 */
-    const list = selectedList();
-    els.listName.textContent = list ? list.name : '未选择清单';
+    /* 右栏标题：跨清单视图是一个"虚拟清单"，不指向任何一条真实清单 */
+    els.listName.textContent = isCross ? '今天 · 全部清单' : list ? list.name : '未选择清单';
     const openInList = list ? board.tasks.filter((t) => t.listId === list.id && t.status === 'todo').length : 0;
-    els.listSum.textContent = list ? `${openInList} 个未完成${list.archivedAt ? ' · 已归档' : ''}` : '先建一个清单';
+    els.listSum.textContent = isCross
+      ? `${counts.todayAll} 项待办 · 含逾期`
+      : list
+        ? `${openInList} 个未完成${list.archivedAt ? ' · 已归档' : ''}`
+        : '先建一个清单';
 
-    /* 输入区：没有清单或清单已归档时不能加任务 */
-    const canAdd = Boolean(list) && !list.archivedAt;
-    for (const node of [els.newTitle, els.newEstimate, els.newDue, els.newPriority, els.newRepeat, els.addBtn]) {
+    /* 输入区：跨清单视图下不知道该把新任务放进哪个清单，先禁用 */
+    const canAdd = Boolean(list) && !list.archivedAt && !isCross;
+    for (const node of [els.newTitle, els.newEstimate, els.newDue, els.newPriority, els.newRepeat, els.newEvery, els.addBtn]) {
       node.disabled = !canAdd;
     }
-    els.newTitle.placeholder = canAdd
-      ? '要做什么？回车添加'
-      : list && list.archivedAt
-        ? '这个清单已归档，恢复后才能加任务'
-        : '先新建一个清单';
+    els.newTitle.placeholder = isCross
+      ? '先在左边选一个清单，再添加任务'
+      : canAdd
+        ? '要做什么？回车添加'
+        : list && list.archivedAt
+          ? '这个清单已归档，恢复后才能加任务'
+          : '先新建一个清单';
 
-    /* 筛选条：数字按当前清单算，选中档位只影响下面的行 */
-    const counts = filterCounts(list, key);
+    /* 筛选条：数字按当前清单算（跨清单档除外），选中档位只影响下面的行 */
     for (const btn of els.filters.querySelectorAll('.filter-pill')) {
       const name = btn.dataset.filter;
       btn.classList.toggle('is-active', name === filter);
@@ -602,24 +655,30 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
       const badge = btn.querySelector('.filter-count');
       if (badge) badge.textContent = String(counts[name] ?? 0);
       // 没有逾期的就把它按灰，别让一个永远是 0 的档位抢注意力
-      btn.classList.toggle('is-quiet', name === 'late' && counts.late === 0);
+      const empty = (name === 'late' && counts.late === 0) || (name === 'todayAll' && counts.todayAll === 0);
+      btn.classList.toggle('is-quiet', empty);
     }
 
     /* 任务列表 */
     els.rows.replaceChildren();
-    const rows = list ? board.tasks.filter((t) => t.listId === list.id && matchFilter(t, key)) : [];
-    for (const task of rows) els.rows.append(taskItem(task));
+    const rows = isCross
+      ? crossTodayTasks(key)
+      : list
+        ? board.tasks.filter((t) => t.listId === list.id && matchFilter(t, key))
+        : [];
+    for (const task of rows) els.rows.append(taskItem(task, { crossList: isCross }));
 
     // 没有清单时右栏什么都不提示：左栏已经说了"先建一个"，两边各说一遍很吵
-    const showEmpty = Boolean(list) && rows.length === 0;
+    const showEmpty = (isCross || Boolean(list)) && rows.length === 0;
     els.emptyHint.hidden = !showEmpty;
     if (showEmpty) {
-      const emptyByFilter = filter !== 'all' && board.tasks.some((t) => t.listId === list.id);
-      els.emptyHint.textContent = list.archivedAt
-        ? '这个清单已归档，恢复之后才能加任务。'
-        : emptyByFilter
-          ? '这个筛选下没有任务。'
-          : '这个清单还没有任务。在上面加一条。';
+      els.emptyHint.textContent = isCross
+        ? '今天没有到期或逾期的任务。'
+        : list.archivedAt
+          ? '这个清单已归档，恢复之后才能加任务。'
+          : filter !== 'all'
+            ? '这个筛选下没有任务。'
+            : '这个清单还没有任务。在上面加一条。';
     }
 
     focusStepFor = null;
@@ -657,6 +716,7 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
         dueDate: els.newDue.value || null,
         priority: els.newPriority.value,
         repeat: els.newRepeat.value,
+        repeatEvery: els.newEvery.value,
       }),
     );
 
@@ -678,6 +738,9 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
   els.addBtn.addEventListener('click', createTask);
   els.newTitle.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') createTask();
+  });
+  els.newRepeat.addEventListener('change', () => {
+    els.newEvery.hidden = els.newRepeat.value !== 'everyN';
   });
 
   els.showArchived.addEventListener('change', async () => {

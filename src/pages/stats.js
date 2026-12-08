@@ -90,12 +90,10 @@ export function mountStatsPage({ bridge }) {
         cell.dataset.key = key;
         if (key > todayKey) {
           cell.classList.add('is-future');
-          cell.title = `${dayLabel(key)} · 还没到`;
-          cell.dataset.detail = cell.title;
+          cell.dataset.tip = `${dayLabel(key)} · 还没到`;
         } else {
           const seconds = totals[key] ?? 0;
-          cell.title = `${dayLabel(key)} · ${seconds > 0 ? formatDuration(seconds) : '没学'}`;
-          cell.dataset.detail = cell.title;
+          cell.dataset.tip = `${dayLabel(key)} · ${seconds > 0 ? formatDuration(seconds) : '没学'}`;
         }
         if (key === todayKey) cell.classList.add('is-today');
         els.heatmap.append(cell);
@@ -163,8 +161,7 @@ export function mountStatsPage({ bridge }) {
       if (isToday) label.classList.add('is-today');
 
       col.append(value, track, label);
-      col.title = `${dayLabel(day.dateKey)} · ${day.seconds > 0 ? formatDuration(day.seconds) : '没学'}`;
-      col.dataset.detail = col.title;
+      col.dataset.tip = `${dayLabel(day.dateKey)} · ${day.seconds > 0 ? formatDuration(day.seconds) : '没学'}`;
       els.weekBars.append(col);
     });
 
@@ -187,8 +184,7 @@ export function mountStatsPage({ bridge }) {
 
       const value = el('span', 'hbar-value', row.days > 0 ? compactDuration(row.averageSeconds) : '—');
       line.append(label, track, value);
-      line.title = `样本 ${row.days} 天，其中 0 分钟的日子也算进分母`;
-      line.dataset.detail = `周${WEEKDAY_LABELS[row.weekday - 1]} · ${row.days > 0 ? compactDuration(row.averageSeconds) : '无样本'}`;
+      line.dataset.tip = `周${WEEKDAY_LABELS[row.weekday - 1]} · ${row.days > 0 ? compactDuration(row.averageSeconds) : '无样本'}（${row.days} 天样本，0 分钟的日子也算分母）`;
       els.weekdayBars.append(line);
     }
   }
@@ -209,7 +205,7 @@ export function mountStatsPage({ bridge }) {
         el('span', 'top-date', dayLabel(row.dateKey)),
         el('span', 'top-value', formatDuration(row.seconds)),
       );
-      li.dataset.detail = `${dayLabel(row.dateKey)} · ${formatDuration(row.seconds)}`;
+      li.dataset.tip = `${dayLabel(row.dateKey)} · ${formatDuration(row.seconds)}`;
       els.topList.append(li);
     });
   }

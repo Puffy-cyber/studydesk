@@ -19,13 +19,15 @@
     "start": "node scripts/start.mjs",
     "smoke": "node scripts/start.mjs --smoke",
     "test": "node --test",
+    "icons": "node scripts/make-icon.mjs",
     "build": "node scripts/pack.mjs --no-zip",
     "dist": "node scripts/pack.mjs",
     "dist:eb": "electron-builder"
   },
   "devDependencies": {
     "electron": "^45.0.0",
-    "electron-builder": "^26.0.0"
+    "electron-builder": "^26.0.0",
+    "resedit": "^3.1.1"
   },
   "build": {
     "appId": "com.studydesk.app",
@@ -44,6 +46,7 @@
       "package.json"
     ],
     "win": {
+      "icon": "assets/icon.ico",
       "target": [
         {
           "target": "zip",
@@ -55,6 +58,7 @@
       "artifactName": "StudyDesk-${version}-win-${arch}.${ext}"
     },
     "mac": {
+      "icon": "assets/icon.png",
       "target": [
         {
           "target": "zip",
@@ -67,6 +71,7 @@
       "artifactName": "StudyDesk-${version}-mac-${arch}.${ext}"
     },
     "linux": {
+      "icon": "assets/icon.png",
       "target": [
         "zip"
       ],

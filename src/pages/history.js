@@ -101,7 +101,7 @@ export function mountHistoryPage({ bridge }) {
     const gaugeFill = el('div', 'seg-gauge-fill');
     gaugeFill.style.width = `${Math.max(2, Math.min(100, (seconds / 7200) * 100))}%`;
     gauge.append(gaugeFill);
-    gauge.dataset.detail = `${timeText(segment.startTs)}–${timeText(segment.endTs)} · ${formatDuration(seconds)}`;
+    gauge.dataset.tip = `${timeText(segment.startTs)}–${timeText(segment.endTs)} · ${formatDuration(seconds)}`;
 
     editBtn.addEventListener('click', () => enterEdit(row, segment));
     delBtn.addEventListener('click', () => confirmDelete(delBtn, segment));

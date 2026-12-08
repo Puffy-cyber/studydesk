@@ -23,6 +23,10 @@ const CHANNELS = Object.freeze({
   SETTINGS_SAVE: 'settings:save',
   THEME_SET: 'theme:set',
   THEME_CHANGED: 'theme:changed',
+  APPEARANCE_GET: 'appearance:get',
+  APPEARANCE_SET: 'appearance:set',
+  APPEARANCE_CHANGED: 'appearance:changed',
+  WALLPAPER_PICK: 'wallpaper:pick',
   REMINDER_SNOOZE: 'reminder:snooze',
   REMINDER_PAUSE: 'reminder:pause',
   REMINDER_RESUME: 'reminder:resume',
@@ -59,10 +63,17 @@ const BOOT_THEME = (() => {
 /** 这次的主题是命令行临时指定的（--theme=light）还是从 data.json 读的 */
 const BOOT_THEME_FIXED = process.argv.includes('--studydesk-theme-fixed');
 
+/** 首帧外观：主进程算好的 CSS 变量表（base64 JSON），不含背景图 */
+const BOOT_APPEARANCE = (() => {
+  const arg = process.argv.find((a) => a.startsWith('--studydesk-appearance='));
+  return arg ? arg.slice('--studydesk-appearance='.length) : '';
+})();
+
 contextBridge.exposeInMainWorld('studyDesk', {
-  version: 3,
+  version: 4,
   bootTheme: BOOT_THEME,
   bootThemeFixed: BOOT_THEME_FIXED,
+  bootAppearance: BOOT_APPEARANCE,
 
   theme: {
     set: (key) => ipcRenderer.invoke(CHANNELS.THEME_SET, key),
@@ -71,6 +82,19 @@ contextBridge.exposeInMainWorld('studyDesk', {
       const listener = (_event, payload) => callback(payload);
       ipcRenderer.on(CHANNELS.THEME_CHANGED, listener);
       return () => ipcRenderer.removeListener(CHANNELS.THEME_CHANGED, listener);
+    },
+  },
+
+  /** 外观：点一下立刻生效，和主题一样不走整张设置表单 */
+  appearance: {
+    get: () => ipcRenderer.invoke(CHANNELS.APPEARANCE_GET),
+    set: (payload) => ipcRenderer.invoke(CHANNELS.APPEARANCE_SET, payload),
+    pickWallpaper: () => ipcRenderer.invoke(CHANNELS.WALLPAPER_PICK),
+    onChange: (callback) => {
+      if (typeof callback !== 'function') return () => {};
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on(CHANNELS.APPEARANCE_CHANGED, listener);
+      return () => ipcRenderer.removeListener(CHANNELS.APPEARANCE_CHANGED, listener);
     },
   },
 

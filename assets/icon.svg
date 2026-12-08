@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16171f"/><stop offset="1" stop-color="#07080c"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd8a8"/><stop offset="1" stop-color="#be7832"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#efe9df"/><stop offset="1" stop-color="#c6bcac"/>
+    </linearGradient>
+    <radialGradient id="dot" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff8ee"/><stop offset="1" stop-color="#ffcf99" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="30.7" y="30.7" width="450.6" height="450.6" rx="105" fill="url(#bg)"/>
+  <rect x="30.7" y="30.7" width="450.6" height="450.6" rx="105" fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="2"/>
+  <circle cx="256.0" cy="263.7" r="142.3" fill="none" stroke="#56422c" stroke-width="37.9"/>
+  <path d="M278.3 123.1 A142.3 142.3 0 1 1 115.4 241.4"
+        fill="none" stroke="url(#ring)" stroke-width="37.9" stroke-linecap="round"/>
+  <polygon points="179.2,221.2 250.9,203.8 250.9,321.5 179.2,338.9" fill="url(#page)"/>
+  <polygon points="261.1,203.8 332.8,221.2 332.8,338.9 261.1,321.5" fill="url(#page)"/>
+  <path d="M194.6 243.2 H246.8 M265.2 243.2 H317.4" stroke="#b5783f" stroke-opacity=".4" stroke-width="2.4"/>
+    <path d="M194.6 268.8 H246.8 M265.2 268.8 H317.4" stroke="#b5783f" stroke-opacity=".4" stroke-width="2.4"/>
+    <path d="M194.6 294.4 H246.8 M265.2 294.4 H317.4" stroke="#b5783f" stroke-opacity=".4" stroke-width="2.4"/>
+  <path d="M256.0 203.8 V338.9" stroke="#b5783f" stroke-width="5"/>
+  <circle cx="376.3" cy="130.6" r="81.9" fill="url(#dot)"/>
+  <circle cx="376.3" cy="130.6" r="15.9" fill="#fff8ee"/>
+</svg>

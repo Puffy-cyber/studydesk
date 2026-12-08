@@ -38,8 +38,9 @@
 
 /* 光表达状态：整页有一团跟着指针走的极弱暖光，不是装饰性图案 */
 body {
+  /* 只留两处固定的环境光。曾经有一层跟着指针走的暖光，会像鼠标周围
+     挂了一圈光晕，用户明确要求去掉；这里不再写 --px / --py。 */
   background:
-    radial-gradient(620px circle at var(--px, 22%) var(--py, 14%), var(--glow-a), transparent 62%),
     radial-gradient(900px 620px at 88% 108%, var(--glow-b), transparent 60%),
     var(--bg);
   font-family: var(--sans);
@@ -54,7 +55,7 @@ body {
 .sidebar {
   gap: 26px;
   padding: 22px 12px;
-  background: rgba(var(--sidebar-rgb), 0.55);
+  background: var(--sidebar-bg, rgba(var(--sidebar-rgb), 0.55));
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-right: 1px solid var(--glass-rim);
@@ -339,8 +340,45 @@ a:focus-visible,
 
 .banner {
   border-radius: var(--radius-chrome);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* ---------------------------------------------------------------- *
+ * 背景图 + 玻璃浓度
+ *
+ * .wallpaper 固定在内容之下：卡片用 backdrop-filter 取景，于是背景图
+ * 会以「液态玻璃 / 磨砂」的质感透上来；--wallpaper-dim 是压暗层，
+ * 保证浅色主题的文字在深色照片上仍然读得清。
+ * ---------------------------------------------------------------- */
+
+.wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--wallpaper-on, 0);
+  background-image: var(--wallpaper-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(var(--wallpaper-blur, 0px));
+  /* 模糊时边缘会露出一圈底色，放大一点盖住 */
+  transform: scale(1.03);
+  transition: opacity var(--dur) ease;
+}
+
+.wallpaper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--wallpaper-tint-rgb, 8, 8, 11), var(--wallpaper-dim, 0.35));
+}
+
+/* 内容层要在背景图之上，否则卡片取不到景 */
+.shell {
+  position: relative;
+  z-index: 1;
 }
 
 /* ---------------------------------------------------------------- *
@@ -348,17 +386,29 @@ a:focus-visible,
  * ---------------------------------------------------------------- */
 
 .tip-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 15px;
-  height: 15px;
+  /* button 的 UA 默认 padding 是 1px 6px；盒模型是 border-box 时，
+     15px 的圈只剩 3px 内容宽，"?" 会被挤偏。这里显式清零再居中。 */
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
   flex: none;
+  padding: 0;
+  margin: 0;
   border-radius: 50%;
   border: 1px solid rgba(var(--paper-rgb), 0.24);
   color: var(--text-faint);
+  background: transparent;
   font-family: var(--mono);
   font-size: 10px;
-  line-height: 1;
+  font-weight: 600;
+  /* 行高等于圈高，字形基线的上下留白才对称；再补 0.5px 抵消字形的下缘留白 */
+  line-height: 14px;
+  text-align: center;
+  vertical-align: middle;
   cursor: help;
   transition: color var(--dur) ease, border-color var(--dur) ease;
 }
@@ -398,103 +448,15 @@ a:focus-visible,
 }
 
 /* ---------------------------------------------------------------- *
- * 光学透镜：跟随光标的圆形玻璃，放大下方图形并显示细节
+ * 图形区：统计页的图表容器
+ *
+ * 原先这里挂着一个跟随光标的圆形透镜（放大 1.7~2.4×），用户反馈
+ * 「鼠标周围有一圈光晕」「统计界面不要放大」，已整体移除。
+ * 明细改由 tooltip 的 data-tip 承担，容器只负责定位与宽度。
  * ---------------------------------------------------------------- */
 
 .lens-area {
   position: relative;
-}
-
-.optical-lens {
-  position: fixed;
-  z-index: 9000;
-  width: var(--lens-size, 168px);
-  height: var(--lens-size, 168px);
-  border-radius: 50%;
-  overflow: hidden;
-  pointer-events: none;
-  opacity: 0;
-  transform: translate(-50%, -50%) scale(0.9);
-  transition: opacity var(--dur) ease, transform var(--dur-feedback) var(--spring);
-  background: rgba(var(--sidebar-rgb), 0.42);
-  border: 1px solid rgba(var(--photon-rgb), 0.34);
-  /* 中心通透；边缘一圈细窄定向反光 + 极弱的环境反射，不做粗亮边 */
-  box-shadow:
-    inset 0 1px 1px rgba(var(--spec-rgb), 0.5),
-    inset 0 -1px 1px rgba(var(--warm-rgb), 0.18),
-    inset 1px 0 1px rgba(var(--cool-rgb), 0.14),
-    inset -1px 0 1px rgba(var(--warn-rgb), 0.12),
-    0 18px 44px -14px rgba(var(--shade-rgb), 0.9),
-    0 0 30px rgba(var(--warm-rgb), 0.14);
-  backdrop-filter: blur(2px) saturate(1.7) brightness(1.16);
-  -webkit-backdrop-filter: blur(2px) saturate(1.7) brightness(1.16);
-}
-
-.optical-lens.is-active {
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(1);
-}
-
-/* 玻璃内部的高光：一个方向性反光，不是整圈描边 */
-.optical-lens::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  z-index: 3;
-  background:
-    radial-gradient(circle at 32% 26%, rgba(var(--spec-rgb), 0.22) 0%, transparent 42%),
-    radial-gradient(ellipse 62% 38% at 74% 88%, rgba(var(--warm-rgb), 0.11), transparent 70%),
-    linear-gradient(128deg, transparent 58%, rgba(var(--spec-rgb), 0.09) 82%, transparent 96%);
-  pointer-events: none;
-}
-
-.optical-lens::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  z-index: 4;
-  box-shadow: inset 0 0 18px rgba(var(--bg-rgb), 0.26);
-  pointer-events: none;
-}
-
-.lens-magnified {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 1;
-  transform-origin: 0 0;
-  pointer-events: none;
-  /* 放大后略微提亮，像透过玻璃看 */
-  filter: brightness(1.35) saturate(1.18);
-}
-
-.lens-detail {
-  position: absolute;
-  left: 50%;
-  bottom: 13px;
-  transform: translateX(-50%);
-  z-index: 5;
-  max-width: 88%;
-  padding: 4px 9px;
-  border-radius: var(--radius-pill);
-  background: rgba(var(--bg-rgb), 0.82);
-  border: 1px solid rgba(var(--photon-rgb), 0.22);
-  color: var(--photon);
-  font-family: var(--mono);
-  font-size: 10.5px;
-  line-height: 1.5;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  box-shadow: 0 6px 18px -8px rgba(var(--shade-rgb), 0.9);
-}
-
-.lens-detail[hidden] {
-  display: none;
 }
 
 /* ---------------------------------------------------------------- *
@@ -818,7 +780,6 @@ a:focus-visible,
  * ---------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .optical-lens,
   .nav-lens,
   .btn,
   .ring-fill,
@@ -854,12 +815,6 @@ a:focus-visible,
 
 .data-block h3 {
   margin: 0 0 8px;
-}
-
-/* 透镜区不能自己撑出滚动条，否则放大克隆会把滚动条也复制进去 */
-.lens-area {
-  overflow: hidden;
-  border-radius: 12px;
 }
 
 .lens-area [data-lens-source] {
@@ -975,6 +930,25 @@ a:focus-visible,
 
 .filter-pill.is-active .filter-count {
   color: var(--warm);
+}
+
+.filter-pill.filter-cross {
+  border-style: dashed;
+}
+
+.filter-pill.filter-cross.is-active {
+  border-style: solid;
+  background: rgba(var(--warm-rgb), 0.14);
+}
+
+/* 跨清单视图里，行尾标出它属于哪个清单 */
+.task-list-tag {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(var(--warm-rgb), 0.28);
+  color: var(--warm);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
 }
 
 /* 0 个逾期的时候别让这一档抢注意力，但仍然可以点 */

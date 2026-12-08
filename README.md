@@ -19,7 +19,7 @@
 npm install      # 首次需要
 npm start        # 启动应用
 npm run smoke    # 无窗口自检：安全基线 + 数据层 + 计时器来回一趟，然后退出（CI 用）
-npm test         # 150 条断言（数据层 / 存储 / 记录增删改 / 计时 / 调度 / 任务 / 导出加密 / 主题 / 设置 / 安全，不需要 Electron）
+npm test         # 174 条断言（数据层 / 存储 / 记录增删改 / 计时 / 调度 / 任务 / 导出加密 / 主题 / 外观 / 滚轮 / 到期提醒 / 设置 / 安全，不需要 Electron）
 npm run dist     # 打出免安装目录 + zip（release/），解压双击即用
 ```
 
@@ -43,28 +43,32 @@ electron/
   scheduler.js      提醒调度：槽位计算、抑制规则、错过计数（决策部分是纯函数）
   settings.js       设置清洗与保存（白名单重建 + 范围钳制 + 文档校验）
   tasks.js          任务：清单/任务/子步骤、重复生成、排序、自动归档
+  due-reminders.js  任务到期提醒的判定（纯函数：谁该提醒、今天提醒过谁）
   transfer.js       数据出门：加密导出 / 合并导入（AES-256-GCM + scrypt）
   mask-window.js    全屏遮罩窗口管理
   tray.js           托盘图标与开机自启
   preload.cjs       主窗口的桥（沙箱下必须是 CJS，主题在启动参数里一起带下去）
   mask-preload.cjs  遮罩窗口的桥（只暴露两个方法）
 src/
-  index.html        主页面（计时 / 统计 / 历史 / 设置）
+  index.html        主页面（计时 / 任务 / 统计 / 历史 / 设置）
   mask.html         全屏遮罩页
   app.js            启动与路由（页面逻辑都在 pages/ 下）
-  theme-boot.js     首帧之前把 data-theme 写到 <html> 上（普通脚本，模块会晚一帧）
+  theme-boot.js     首帧之前把 data-theme / 外观变量写到 <html> 上（普通脚本，模块会晚一帧）
   ui/               dom.js（元素构造）/ format.js（时间格式化）/ icons.js（图形导航）
-                    tooltip.js（唯一的悬停出口）/ lens.js（光学透镜）
+                    tooltip.js（唯一的悬停出口）/ appearance.js（外观变量）/
+                    wheel-guard.js（滚轮调速）
   pages/            timer.js / tasks.js / stats.js / history.js / settings.js / diagnostics.js
   mask.js           遮罩渲染入口
   styles/           base.css（结构）/ lens.css（透镜体系）/ themes.css（五套主题令牌）/ mask.css（遮罩）
-  data/             纯函数数据层（day.js / aggregate.js / themes.js / transfer-text.js）
+  data/             纯函数数据层（day.js / aggregate.js / themes.js / appearance.js / wheel.js / transfer-text.js）
 assets/
+  icon.svg/.png/.ico  应用图标（脚本生成，含 16–256 多尺寸 ICO）
   tray.png          托盘图标（脚本生成，32×32）
 tests/              node --test
 scripts/
   start.mjs         启动器：清掉 ELECTRON_RUN_AS_NODE 再拉起 Electron
   pack.mjs          打包：运行时 + 源码 + portable.flag → release/ 的目录与 zip（不联网）
+  make-icon.mjs     图标生成器（零依赖写 PNG + 拼 ICO）
 portable.flag       存在即启用便携模式（数据写到 ./data）
 LICENSE / SECURITY.md / .github/workflows/ci.yml
 ```
@@ -208,6 +212,9 @@ StudyDesk/                 ← 整个文件夹搬到哪儿都能跑
    步骤本身不存任何累计值。
 2. **重复任务完成时生成下一条**，原任务保持完成状态。下一条的日期从原日期往后数到
    **晚于今天**：隔了五天再点完成，不会给你一条已经过期、或者今天又得交一次的任务。
+   六种规则：不重复 / 每天 / 工作日 / 每周 / 每月（同一天，短月回落到月末）/
+   隔 N 天（`repeatEvery`，2–30）。全部是"直接算落点"，不逐天试——
+   一条 2023 年的每日任务拖到 2026 年完成，逐天试要循环一千多次。
 3. **拖拽后整组重排 order**（1000、2000、3000…）。几十条的量，重排比"两数取中间"
    少一个"间隔耗尽"的分支，也少一类边界 bug。
 4. **归档不删**。任务全部完成、且最后一条完成于 30 天前的清单，会在启动时自动归档；
@@ -217,6 +224,16 @@ StudyDesk/                 ← 整个文件夹搬到哪儿都能跑
    避免把时长记到上一条任务的步骤上。
 6. **筛选是派生视图，不改数据**。全部 / 今天 / 本周（周一到周日整周）/ 逾期 四档，
    数字按当前清单算；「逾期」只算未完成的，完成的不该红着。
+
+第五档「今天 · 全清单」是**跨清单的反向视图**：不看当前选中哪个清单，把所有未归档清单里
+「今天到期 + 已逾期」的未完成任务一次列出来——昨天没做完的不该因为翻页就消失。
+每行补一个所属清单标签，添加区禁用并提示"先在左边选一个清单"。它不改数据，
+也不改变"清单是组织单位"这件事。
+
+**到期提醒**（`electron/due-reminders.js`）与打卡提醒分开：打卡提醒是"该学了"，
+到期提醒是"这件事今天到期"。同一个任务每个自然日只提醒一次（`reminders.dueFired` 记
+`taskId → 日期`），逾期但没完成的任务在第二天会重新提醒一次——不是每小时骚扰一次。
+
 
 新清单不填名字时叫「任务清单 #N · MM-DD」；用户改过名之后不再自动覆盖，这个只发生一次。
 
@@ -308,6 +325,15 @@ GitHub 的机器上会卡在 `packaging` 整整十分钟，最后只抛一行
 npm run dist:eb     # 备选：走 electron-builder（要能访问 GitHub，用于正式签名版）
 ```
 
+**改名换不掉 exe 里的资源**。`electron.exe` → `StudyDesk.exe` 只是文件名，
+资源管理器读的是 PE 资源段：图标还是 Electron 的、属性里写着 "Electron"。
+所以 `pack.mjs` 在改名之后用 `resedit`（纯 JS，devDependency，只在这一步用）
+把 `assets/icon.ico` 的 7 个尺寸塞进图标组，并写回 `FileVersion 0.1.0` /
+`ProductName StudyDesk` / `FileDescription`。这一步失败不会让打包失败——
+程序照样能跑，只是图标丑，日志里会留一行原因。
+代价是 Electron 自带的代码签名失效（所以我们才不签名；将来要签，
+顺序必须是"先嵌资源、后签名"）。
+
 **故意不用 electron-builder 的 `portable` target**——它会把程序解到临时目录再运行，
 数据目录就跟着跑到临时目录里，用户清一次缓存，学习记录就没了。便携由我们自己的
 `portable.flag` + `app.setPath('userData')` 实现：
@@ -330,7 +356,7 @@ asar 省不了多少，却会让「出问题时能直接看文件」变成「先
 发布前跑一遍：
 
 ```bash
-npm test            # 150 条
+npm test            # 174 条
 npm run smoke       # 真起一次 Electron：桥、数据层、计时、任务、子步骤、导出往返
 ```
 
@@ -348,6 +374,11 @@ CI（`.github/workflows/ci.yml`）在 Windows + Ubuntu 上跑测试，Windows �
 - 导出时**正在进行的那一段不算进去**（它还没闭合）。
 - 统计页一次拉全量记录在前端算：一天 40 段 × 10 年 ≈ 14 万条还没问题，再多要考虑分页/预聚合。
 - 单显示器外的多屏遮罩：遮罩会铺在**鼠标所在那块屏**上。
+- 背景图以 data: URL 存在 `data.json` 里（压到 1600px / JPEG 80，最大 3MB）。
+  好处是导出、备份、换机器一次带走，坏处是数据文件会因此变大——所以别拿 4K 原图当背景。
+- 外观的"面板浓度"是乘在卡片色上的倍数，不是全局遮罩：调到 0 时深色主题下卡片几乎只剩描边，
+  文字会贴着背景图，需要自己配一张不太花的图（或者把压暗调高）。
+- 到期提醒走系统通知，第一次会由 Windows 询问是否允许；拒绝之后不会再打扰，也不会重问。
 
 ## 开发用参数
 
@@ -396,6 +427,61 @@ MIT
 3. **删除是软删**：列表里消失、文件里留 `deletedAt` 墓碑（M9 云同步靠它传播删除），
    删完 4 秒内可以"撤销删除"（按原内容重新补录一条）。
 
+## 外观：主题之上的四个旋钮
+
+主题是**成套的配色**（五选一）；外观是叠在主题之上的**个人化**（`settings.appearance`）。
+
+| 旋钮 | 取值 | 落到哪里 |
+| --- | --- | --- |
+| 强调色 `accent` | `#rrggbb` 或 null（跟随主题） | `--warm` / `--lit` / `--data-strong` / `--amber` 及其 `-rgb` 三元组 |
+| 背景色 `bg` | `#rrggbb` 或 null | `--bg` / `--bg-rgb` + 窗口 `backgroundColor` |
+| 背景图 `wallpaper` | data: URL 或 null | `--wallpaper-image` 铺在 `.wallpaper` 层 |
+| 面板浓度 `glass` | 0–200（100 = 跟随主题） | `--glass-multiplier`，卡片背景 alpha 乘这个数 |
+| 材质 `material` | liquid / frosted / crystal / solid | `--glass-blur` / `--glass-rim` / `--glass-sheen` |
+
+`src/data/appearance.js` 是纯函数：`sanitizeAppearance`（白名单 + 钳范围）、
+`appearanceCssVars`（→ 一串 CSS 变量）、`appearanceBackground`（→ 窗口底色）。
+主进程、渲染进程、单测共用同一份，不会出现"设置里存得下、界面读不出来"。
+
+**为什么背景图走 IPC 而不是 localStorage**：选图、缩放、编码都在主进程用
+`nativeImage` 做——超过 1600px 先等比缩，再压成 JPEG 80，超 3MB 直接拒绝。
+落盘的是 data: URL（CSP 放行 `data:`，`file://` 反而会被挡）；首帧不等 IPC，
+背景图在启动后由 `appearance.get()` 补上，所以**第一次打开会先看到纯色底再出图**，
+这个次序是刻意的：不能让一张 1MB 的图卡住首屏。
+
+**首帧不闪**：除背景图外的变量由 `src/theme-boot.js` 从 argv 里的紧凑 JSON 同步写入
+（`--studydesk-appearance=…`），和 `data-theme` 同一时刻生效。
+
+**浓度是真的"透"**：卡片背景 = 主题的卡片色 × 倍数，不是给页面套一层遮罩。
+所以调低浓度时背景图和下面的卡片都会从上层卡片里透出来，
+「实色」材质则把 `backdrop-filter` 关掉（`none`），彻底不取景。
+
+## 滚轮：只在聚焦时改值，且一格一格来
+
+Chromium 里 `number / time / date / select` 在滚轮经过时会直接改值，
+触控板一次轻扫能发几十个 wheel 事件——"设个时间"一滚就跳掉十几分钟。
+
+`src/data/wheel.js` 把判断做成纯函数（`wheelDecision`），`src/ui/wheel-guard.js`
+在 `document` 上以捕获阶段拦一道：
+
+1. **未聚焦不动值**：`preventDefault`，并把这部分滚动交给最近的可滚动祖先，
+   所以鼠标停在输入框上滚页面依旧正常，不会"卡住"。
+2. **已聚焦也要慢**：累计 |deltaY| ≥ 60 且距上次放行 ≥ 160ms 才放行一次原生改值。
+3. 文本框、`Ctrl + 滚轮`（缩放）一律不碰。
+
+## 图标
+
+`scripts/make-icon.mjs` 是零依赖的图标生成器：直接写 PNG（zlib + CRC，不引 canvas/sharp），
+再拼一个多尺寸 Windows ICO（16/24/32/48/64/128/256）。图形和界面是同一套语言——
+琥珀色计时环 + 一枚亮光点 + 中间摊开的书。
+
+```bash
+npm run icons        # 重新生成 assets/icon.svg / icon.png / icon.ico / tray.png
+```
+
+窗口图标用 `icon.ico`（Windows 会按 DPI 选尺寸），托盘用 32px 的 `tray.png`，
+打包脚本原样带上 `assets/`。改图形就改脚本里的几何常量，不要手改 PNG。
+
 ## 界面体系（透镜 Lens）
 
 视觉参考 [ruiqichenbiec/design-systems](https://ruiqichenbiec.github.io/design-systems/) 的 Lens 分支：
@@ -406,7 +492,7 @@ MIT
 | 结构与组件 | `src/styles/base.css` | 布局与组件，颜色全部引用令牌 |
 | 透镜覆盖层 | `src/styles/lens.css` | 覆盖在 `base.css` 之后，重建尺度/运动曲线 + 材质与图形语言 |
 | 主题令牌 | `src/styles/themes.css` | 五套主题的颜色与材质，最后加载，优先级最高 |
-| 光学透镜 | `src/ui/lens.js` | 跟随光标的圆形玻璃，内部是下方图形的 2.6× 放大克隆 |
+| 外观变量 | `src/ui/appearance.js` | 把 `settings.appearance` 变成 CSS 变量，并订阅变更 |
 | 提示 | `src/ui/tooltip.js` | 唯一一处解释性文字的出口，读取 `data-tip` |
 | 图标 | `src/ui/icons.js` | `createElementNS` 生成，不拼 HTML 字符串 |
 
@@ -419,9 +505,10 @@ MIT
 图形承担量级：计时用环形进度、打卡用细线 + 数字、统计用色阶/柱/横条、历史用一行时长线、
 任务优先级/截止/重复用色块与环形箭头。
 
-**透镜交互**：光标进入 `[data-lens]` 区域时，克隆 `[data-lens-source]` 放大 2.4–2.6×，
-用 lerp 平滑跟随；右下角芯片显示光标下元素的 `data-detail`（日期、时长、星期）。
-`prefers-reduced-motion` 下取消跟随插值与弹簧，`data-lens` 区域外的 `title` 保留作为无障碍兜底。
+**没有跟随光标的放大镜。** 早先版本会在图表区克隆一块 2.4× 的放大镜并跟随光标，
+代价是：满屏一个晃动的圆窗、每帧搬一次 DOM、浅色主题下边缘高光变成黑圈。
+现在悬停明细直接写在元素的 `data-tip` 上，交给统一的 tooltip——
+同样的信息，零帧率成本，也不用为它解释"这个圆是什么"。
 
 导航选中态是一块**滑动的玻璃透镜**，不是背景色块；侧栏图标由 `paintNavIcons()` 注入，
 文字留在 `aria-label` 与 `data-tip` 里。

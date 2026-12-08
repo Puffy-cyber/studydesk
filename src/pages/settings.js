@@ -9,6 +9,8 @@
  */
 import { $, el, createBanner } from '../ui/dom.js';
 import { THEMES, normalizeTheme } from '../data/themes.js';
+import { MATERIALS, sanitizeAppearance } from '../data/appearance.js';
+import { applyAppearance, getAppearance } from '../ui/appearance.js';
 import { describeTransferError, MIN_PASSWORD_LEN } from '../data/transfer-text.js';
 
 const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
@@ -30,9 +32,28 @@ export function mountSettingsPage({ bridge }) {
     btnExport: $('btn-export'),
     btnImport: $('btn-import'),
     themeGrid: $('theme-grid'),
+    accent: $('input-accent'),
+    bg: $('input-bg'),
+    btnAccentReset: $('btn-accent-reset'),
+    btnBgReset: $('btn-bg-reset'),
+    wallpaperPreview: $('wallpaper-preview'),
+    btnPickWallpaper: $('btn-pick-wallpaper'),
+    btnClearWallpaper: $('btn-clear-wallpaper'),
+    wallpaperName: $('wallpaper-name'),
+    wallpaperDim: $('input-wallpaper-dim'),
+    wallpaperDimValue: $('wallpaper-dim-value'),
+    wallpaperBlur: $('input-wallpaper-blur'),
+    wallpaperBlurValue: $('wallpaper-blur-value'),
+    glass: $('input-glass'),
+    glassValue: $('glass-value'),
+    materialGrid: $('material-grid'),
   };
 
   const message = createBanner($('settings-banner'));
+
+  /** 背景图的 data URL 不进表单控件，单独存一份 */
+  let currentWallpaper = null;
+  let activeMaterial = 'liquid';
 
   function buildWindowRow(win) {
     const row = el('div', 'win-row');
@@ -108,6 +129,7 @@ export function mountSettingsPage({ bridge }) {
     // 先改 DOM：即使落盘失败，界面也已经变了，不会出现"点了没反应"
     document.documentElement.dataset.theme = theme;
     markActiveTheme(theme);
+    refreshComputedColors();
 
     if (!bridge || !bridge.theme) return;
     try {
@@ -143,6 +165,145 @@ export function mountSettingsPage({ bridge }) {
     markActiveTheme(normalizeTheme(document.documentElement.dataset.theme));
   }
 
+  /* ---------------- 外观：自定义颜色 / 背景图 / 玻璃质感 ---------------- */
+
+  /** 取主题当前的有效颜色，给"跟随主题"的颜色框当一个合理的起始值 */
+  function computedColor(varName, fallback) {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+    return /^#[0-9a-f]{6}$/i.test(raw) ? raw : fallback;
+  }
+
+  function refreshComputedColors() {
+    if (els.accent.dataset.follow === '1') els.accent.value = computedColor('--warm', '#ffcf99');
+    if (els.bg.dataset.follow === '1') els.bg.value = computedColor('--bg', '#08080b');
+  }
+
+  function markActiveMaterial(key) {
+    for (const btn of els.materialGrid.querySelectorAll('.material-option')) {
+      const active = btn.dataset.material === key;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+  }
+
+  function renderMaterialOptions() {
+    els.materialGrid.replaceChildren();
+    for (const material of MATERIALS) {
+      const btn = el('button', 'material-option');
+      btn.type = 'button';
+      btn.dataset.material = material.key;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('data-tip', material.hint);
+      btn.append(
+        el('span', 'material-name', material.name),
+        el('span', 'material-hint', material.hint),
+      );
+      btn.addEventListener('click', () => {
+        activeMaterial = material.key;
+        markActiveMaterial(material.key);
+        commitAppearance();
+      });
+      els.materialGrid.append(btn);
+    }
+    markActiveMaterial(activeMaterial);
+  }
+
+  function appearanceForm() {
+    return {
+      ...getAppearance(),
+      accent: els.accent.dataset.follow === '1' ? null : els.accent.value,
+      bg: els.bg.dataset.follow === '1' ? null : els.bg.value,
+      material: activeMaterial,
+      glass: Number(els.glass.value),
+      wallpaper: currentWallpaper,
+      wallpaperDim: Number(els.wallpaperDim.value),
+      wallpaperBlur: Number(els.wallpaperBlur.value),
+    };
+  }
+
+  function paintAppearanceForm(a) {
+    const clean = sanitizeAppearance(a);
+    currentWallpaper = clean.wallpaper;
+    activeMaterial = clean.material;
+
+    els.accent.dataset.follow = clean.accent ? '0' : '1';
+    els.bg.dataset.follow = clean.bg ? '0' : '1';
+    els.accent.value = clean.accent || computedColor('--warm', '#ffcf99');
+    els.bg.value = clean.bg || computedColor('--bg', '#08080b');
+    els.glass.value = String(clean.glass);
+    els.wallpaperDim.value = String(clean.wallpaperDim);
+    els.wallpaperBlur.value = String(clean.wallpaperBlur);
+    els.glassValue.textContent = `${clean.glass}%`;
+    els.wallpaperDimValue.textContent = `${clean.wallpaperDim}%`;
+    els.wallpaperBlurValue.textContent = `${clean.wallpaperBlur}px`;
+    markActiveMaterial(clean.material);
+
+    if (clean.wallpaper) {
+      els.wallpaperPreview.classList.remove('is-empty');
+      els.wallpaperPreview.textContent = '';
+      els.wallpaperPreview.style.backgroundImage = `url("${clean.wallpaper}")`;
+      els.wallpaperName.textContent = '已设置';
+    } else {
+      els.wallpaperPreview.classList.add('is-empty');
+      els.wallpaperPreview.textContent = '—';
+      els.wallpaperPreview.style.backgroundImage = 'none';
+      els.wallpaperName.textContent = '未设置';
+    }
+  }
+
+  /** 只改 DOM，立刻见效；滑杆拖动时不写盘 */
+  function previewAppearance() {
+    const next = appearanceForm();
+    applyAppearance(next);
+    els.glassValue.textContent = `${next.glass}%`;
+    els.wallpaperDimValue.textContent = `${next.wallpaperDim}%`;
+    els.wallpaperBlurValue.textContent = `${next.wallpaperBlur}px`;
+    return next;
+  }
+
+  /** 落盘。失败也要讲清楚：界面已经变了，只是下次启动会回去 */
+  function commitAppearance() {
+    const next = previewAppearance();
+    if (!bridge || !bridge.appearance) return;
+    try {
+      Promise.resolve(bridge.appearance.set(next))
+        .then((res) => {
+          if (!res || !res.ok) message('已生效，但没能保存：下次启动会回到原来的外观。', 'warn');
+        })
+        .catch((err) => message(`已生效，但保存失败：${err && err.message ? err.message : err}`, 'warn'));
+    } catch (err) {
+      message(`已生效，但保存失败：${err && err.message ? err.message : err}`, 'warn');
+    }
+  }
+
+  async function pickWallpaper() {
+    if (!bridge || !bridge.appearance) {
+      message('选择背景图需要在 StudyDesk 应用里做。', 'warn');
+      return;
+    }
+    const done = busy(els.btnPickWallpaper, '读取中…');
+    try {
+      const res = await bridge.appearance.pickWallpaper();
+      if (!res || !res.ok) {
+        message(`读取图片失败：${(res && res.error) || '未知错误'}`, 'bad');
+        return;
+      }
+      const d = res.data || {};
+      if (d.canceled) return;
+      if (d.error) {
+        message(d.error === 'image-too-large' ? '这张图太大了，换一张小一点的。' : '读不出这张图，换一张试试。', 'bad');
+        return;
+      }
+      currentWallpaper = d.dataUrl || null;
+      commitAppearance();
+      message('背景图已应用。', 'ok');
+    } catch (err) {
+      message(`读取图片失败：${err && err.message ? err.message : err}`, 'bad');
+    } finally {
+      done();
+    }
+  }
+
   function render(settings) {
     els.list.replaceChildren();
     (settings.windows ?? []).forEach((win) => els.list.append(buildWindowRow(win)));
@@ -159,6 +320,7 @@ export function mountSettingsPage({ bridge }) {
       document.documentElement.dataset.theme = theme;
     }
     markActiveTheme(document.documentElement.dataset.theme);
+    paintAppearanceForm(settings.appearance);
   }
 
   async function load() {
@@ -189,6 +351,8 @@ export function mountSettingsPage({ bridge }) {
         .split('\n')
         .map((text, i) => ({ id: `q${i + 1}`, text }))
         .filter((q) => q.text.trim().length > 0),
+      // 外观有独立通道即时保存，这里也要带上，否则一次「保存设置」会把它回滚
+      appearance: appearanceForm(),
     };
 
     try {
@@ -348,6 +512,54 @@ export function mountSettingsPage({ bridge }) {
   }
 
   renderThemeOptions();
+  renderMaterialOptions();
+  paintAppearanceForm(getAppearance());
+
+  /* 颜色与滑杆：拖动时只预览，松手才落盘 */
+  for (const input of [els.accent, els.bg]) {
+    input.addEventListener('input', () => {
+      input.dataset.follow = '0';
+      previewAppearance();
+    });
+    input.addEventListener('change', commitAppearance);
+  }
+
+  for (const [input, label, suffix] of [
+    [els.glass, els.glassValue, '%'],
+    [els.wallpaperDim, els.wallpaperDimValue, '%'],
+    [els.wallpaperBlur, els.wallpaperBlurValue, 'px'],
+  ]) {
+    input.addEventListener('input', () => {
+      label.textContent = `${input.value}${suffix}`;
+      previewAppearance();
+    });
+    input.addEventListener('change', commitAppearance);
+  }
+
+  els.btnAccentReset.addEventListener('click', () => {
+    els.accent.dataset.follow = '1';
+    els.accent.value = computedColor('--warm', '#ffcf99');
+    commitAppearance();
+  });
+  els.btnBgReset.addEventListener('click', () => {
+    els.bg.dataset.follow = '1';
+    els.bg.value = computedColor('--bg', '#08080b');
+    commitAppearance();
+  });
+  els.btnPickWallpaper.addEventListener('click', pickWallpaper);
+  els.btnClearWallpaper.addEventListener('click', () => {
+    currentWallpaper = null;
+    paintWallpaperPreviewOnly();
+    commitAppearance();
+  });
+
+  /** 只刷缩略图，不动其他控件（清除按钮用） */
+  function paintWallpaperPreviewOnly() {
+    els.wallpaperPreview.classList.add('is-empty');
+    els.wallpaperPreview.textContent = '—';
+    els.wallpaperPreview.style.backgroundImage = 'none';
+    els.wallpaperName.textContent = '未设置';
+  }
 
   els.btnExport.addEventListener('click', exportArchive);
   els.btnImport.addEventListener('click', importArchive);

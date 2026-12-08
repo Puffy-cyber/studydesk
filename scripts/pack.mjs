@@ -99,6 +99,60 @@ if (PLATFORM === 'win32') {
   if (!fs.existsSync(from)) fail(`运行时里没有 electron.exe，无法改名`);
   fs.renameSync(from, to);
   step('electron.exe → StudyDesk.exe');
+
+  // 改名换不掉 exe 里嵌的图标和版本信息：资源管理器里看到的还是 Electron 的图标，
+  // 属性里写着 "Electron"。这里直接改 PE 资源段（resedit，纯 JS，不联网）。
+  // 注意：改了资源，Electron 自带的代码签名就失效了——我们本来也没签名。
+  const icoPath = path.join(ROOT, 'assets', 'icon.ico');
+  if (!fs.existsSync(icoPath)) {
+    step('跳过图标嵌入：缺少 assets/icon.ico（npm run icons 可生成）');
+  } else {
+    try {
+      const { createRequire } = await import('node:module');
+      const require = createRequire(import.meta.url);
+      const ResEdit = require('resedit');
+      const buffer = fs.readFileSync(to);
+      const exe = ResEdit.NtExecutable.from(buffer, { ignoreCert: true });
+      const res = ResEdit.NtExecutableResource.from(exe);
+      const iconFile = ResEdit.Data.IconFile.from(fs.readFileSync(icoPath));
+      ResEdit.Resource.IconGroupEntry.replaceIconsForResource(
+        res.entries,
+        1,
+        1033,
+        iconFile.icons.map((item) => item.data),
+      );
+
+      const [info] = ResEdit.Resource.VersionInfo.fromEntries(res.entries);
+      if (info) {
+        // 版本号是 4 段：0.1.0 → 0.1.0.0，属性面板、安装器、崩溃报告都读它
+        const parts = pkg.version.split('.').map((n) => Number.parseInt(n, 10) || 0);
+        while (parts.length < 4) parts.push(0);
+        const [major, minor, build, revision] = parts;
+        info.fixedInfo.fileVersionMS = (major << 16) | minor;
+        info.fixedInfo.fileVersionLS = (build << 16) | revision;
+        info.fixedInfo.productVersionMS = (major << 16) | minor;
+        info.fixedInfo.productVersionLS = (build << 16) | revision;
+        info.setStringValues({ lang: 1033, codepage: 1200 }, {
+          ProductName: 'StudyDesk',
+          FileDescription: 'StudyDesk —— 本地优先的学习计时',
+          CompanyName: pkg.author || 'StudyDesk contributors',
+          FileVersion: parts.slice(0, 3).join('.'),
+          ProductVersion: parts.slice(0, 3).join('.'),
+          InternalName: 'StudyDesk.exe',
+          OriginalFilename: 'StudyDesk.exe',
+          LegalCopyright: 'MIT',
+        });
+        info.outputToResourceEntries(res.entries);
+      }
+
+      res.outputResource(exe);
+      fs.writeFileSync(to, Buffer.from(exe.generate()));
+      step(`exe 图标与版本信息已写入（v${pkg.version}）`);
+    } catch (err) {
+      // 嵌图标失败不该让整个打包失败：程序照样能跑，只是图标丑
+      step(`图标嵌入失败（不影响运行）：${err.message}`);
+    }
+  }
 }
 
 const sizeOf = (dir) => {

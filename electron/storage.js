@@ -26,6 +26,7 @@ import * as nodeFsp from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 
 import { dateKeyToTs, nextDayStartTs } from '../src/data/day.js';
+import { DEFAULT_APPEARANCE } from '../src/data/appearance.js';
 
 /** 当前数据版本。改动 schema 必须 +1 并补一个迁移函数，否则老用户数据会读不出来。 */
 export const CURRENT_SCHEMA = 2;
@@ -59,6 +60,7 @@ export function createDefaultSettings() {
     respondSkipsNext: false, // 点了"开始学习"是否跳过下一轮提醒（默认不跳）
     pausedUntil: null, // 「今天暂停」到什么时候
     theme: 'dark', // 外观：dark / light / dusk / sepia / noir（真正的颜色在 styles/themes.css）
+    appearance: { ...DEFAULT_APPEARANCE }, // 主题之上的自定义颜色 / 背景图 / 玻璃质感
     autostart: false, // 开机后自动待在托盘（M5，默认关：不打招呼就自启很讨人厌）
     snoozeMinutes: 5, // 「稍后」默认几分钟
     quotes: [

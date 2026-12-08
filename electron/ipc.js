@@ -10,12 +10,13 @@
  *  - 主窗口（preload.cjs）：应用信息、计时器、设置、提醒操作
  *  - 遮罩窗口（mask-preload.cjs）：只读一次提醒内容 + 回应一个动作
  */
-import { app, dialog, ipcMain } from 'electron';
+import { app, dialog, ipcMain, nativeImage } from 'electron';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
 import { dateKey } from '../src/data/day.js';
 import { normalizeTheme, themeBackground } from '../src/data/themes.js';
+import { appearanceBackground, sanitizeAppearance } from '../src/data/appearance.js';
 import { senderPage } from './security.js';
 import { saveSettings } from './settings.js';
 import {
@@ -40,6 +41,10 @@ export const CHANNELS = Object.freeze({
   SETTINGS_SAVE: 'settings:save',
   THEME_SET: 'theme:set',
   THEME_CHANGED: 'theme:changed',
+  APPEARANCE_GET: 'appearance:get',
+  APPEARANCE_SET: 'appearance:set',
+  APPEARANCE_CHANGED: 'appearance:changed',
+  WALLPAPER_PICK: 'wallpaper:pick',
   REMINDER_SNOOZE: 'reminder:snooze',
   REMINDER_PAUSE: 'reminder:pause',
   REMINDER_RESUME: 'reminder:resume',
@@ -223,10 +228,59 @@ export function registerIpcHandlers({
     });
 
     const win = getWindow?.();
-    if (win && !win.isDestroyed()) win.setBackgroundColor(themeBackground(theme));
+    if (win && !win.isDestroyed()) win.setBackgroundColor(currentWindowBackground());
     broadcast?.(CHANNELS.THEME_CHANGED, theme);
 
     return { theme };
+  });
+
+  /* ---------------- 外观（自定义颜色 / 背景图 / 玻璃质感） ---------------- */
+
+  /** 窗口底色要跟着自定义背景色走，否则拉伸窗口时边上会露出一条主题原色 */
+  function currentWindowBackground() {
+    const settings = requireStorage().get().settings || {};
+    return appearanceBackground(settings.appearance, themeBackground(normalizeTheme(settings.theme)));
+  }
+
+  handle(CHANNELS.APPEARANCE_GET, () => sanitizeAppearance(requireStorage().get().settings?.appearance));
+
+  handle(CHANNELS.APPEARANCE_SET, async (payload) => {
+    const next = sanitizeAppearance(payload);
+    await requireStorage().mutate((d) => {
+      d.settings = { ...d.settings, appearance: next };
+    });
+    const win = getWindow?.();
+    if (win && !win.isDestroyed()) win.setBackgroundColor(currentWindowBackground());
+    broadcast?.(CHANNELS.APPEARANCE_CHANGED, next);
+    return next;
+  });
+
+  /**
+   * 选图这一段放在主进程：文件对话框要有父窗口，图片要压到 1600px / JPEG，
+   * 最后以 data: URL 回给页面（CSP 里 data: 是放行的，file:// 反而会被挡）。
+   */
+  handle(CHANNELS.WALLPAPER_PICK, async () => {
+    const options = {
+      title: '选择背景图片',
+      properties: ['openFile'],
+      filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }],
+    };
+    const win = getWindow?.();
+    const picked = win && !win.isDestroyed()
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options);
+    if (picked.canceled || !picked.filePaths || !picked.filePaths.length) return { canceled: true };
+
+    let image = nativeImage.createFromPath(picked.filePaths[0]);
+    if (image.isEmpty()) return { canceled: false, error: 'unreadable-image' };
+
+    const size = image.getSize();
+    const scale = Math.min(1, 1600 / Math.max(1, size.width, size.height));
+    if (scale < 1) image = image.resize({ width: Math.max(1, Math.round(size.width * scale)) });
+
+    const jpeg = image.toJPEG(80);
+    if (jpeg.length > 3_000_000) return { canceled: false, error: 'image-too-large' };
+    return { canceled: false, dataUrl: `data:image/jpeg;base64,${jpeg.toString('base64')}` };
   });
 
   /* ---------------- 提醒的即时操作 ---------------- */

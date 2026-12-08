@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { dueTasksToNotify, dueNotificationText } from './due-reminders.js';
 import { registerIpcHandlers } from './ipc.js';
 import { createMaskController } from './mask-window.js';
 import { createScheduler } from './scheduler.js';
@@ -24,6 +25,7 @@ import { createTaskStore } from './tasks.js';
 import { createTimer } from './timer.js';
 import { mergeDocuments, openArchive, sealDocument } from './transfer.js';
 import { normalizeTheme, themeBackground } from '../src/data/themes.js';
+import { appearanceBackground, appearanceCssVars, sanitizeAppearance } from '../src/data/appearance.js';
 import { applyAutostart, createTrayController, isAutostartEnabled } from './tray.js';
 import { applyCspHeaders, applyPermissionDefaults, applyProcessHardening } from './security.js';
 
@@ -217,7 +219,7 @@ function initTray() {
   if (SMOKE_TEST || SHOT_PATH) return null;
 
   tray = createTrayController({
-    iconPath: path.join(PROJECT_ROOT, 'assets', 'tray.png'),
+    iconPath: path.join(PROJECT_ROOT, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     getStatusText: trayStatusText,
     actions: {
       show: showMainWindow,
@@ -281,6 +283,43 @@ async function announce(fire) {
     windowLabel: fire?.snoozed ? '刚才说稍后，到了' : '该坐下来了',
     at: Date.now(),
   });
+}
+
+/**
+ * 任务到期提醒：启动查一次，之后每 15 分钟查一次。
+ * 只发系统通知，不弹遮罩——正在计时的人不该被一个待办打断。
+ * 「今天提醒过」记在 reminders.dueNotified 里，重启也不会重复轰炸。
+ */
+async function checkDueReminders() {
+  if (!storage || SMOKE_TEST || SHOT_PATH) return;
+  try {
+    const doc = storage.get();
+    const { tasks, patch } = dueTasksToNotify({
+      tasks: doc.tasks ?? [],
+      lists: doc.lists ?? [],
+      notified: doc.reminders?.dueNotified ?? {},
+    });
+    if (tasks.length === 0) return;
+
+    await storage.mutate((d) => {
+      d.reminders = { ...(d.reminders || {}), dueNotified: { ...(d.reminders?.dueNotified || {}), ...patch } };
+    }, { backup: false });
+
+    if (!Notification.isSupported()) return;
+    const text = dueNotificationText(tasks);
+    const notification = new Notification({ title: text.title, body: text.body, silent: false });
+    notification.on('click', () => {
+      showMainWindow();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.executeJavaScript(
+          `(document.querySelector('.nav-item[data-page="tasks"]') || { click() {} }).click()`,
+        ).catch(() => {});
+      }
+    });
+    notification.show();
+  } catch (err) {
+    console.warn('[StudyDesk] 任务到期提醒失败:', err.message);
+  }
 }
 
 /** 遮罩上按了什么 */
@@ -473,6 +512,13 @@ function bootstrap() {
     setupMenu();
     initTray();
 
+    // 到期任务：启动查一次，之后每 15 分钟查一次（新加的任务最迟一刻钟内会被提醒到）
+    if (!SMOKE_TEST && !SHOT_PATH) {
+      await checkDueReminders();
+      const timer = setInterval(() => { checkDueReminders(); }, 15 * 60 * 1000);
+      timer.unref?.();
+    }
+
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
@@ -565,10 +611,19 @@ async function captureShot() {
   }
 
   if (SHOT_PAGE) {
-    await mainWindow.webContents.executeJavaScript(
-      `(document.querySelector('.nav-item[data-page="${SHOT_PAGE}"]') || {click(){}}).click()`,
-    );
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    // 路由是 ES 模块里注册的，截图可能在模块执行完之前就跑 —— 那时点 nav 是
+    // 空操作，截出来还是计时页。点一次、等页面真的显现，最多重试 20 次。
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      await mainWindow.webContents.executeJavaScript(
+        `(document.querySelector('.nav-item[data-page="${SHOT_PAGE}"]') || {click(){}}).click()`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const shown = await mainWindow.webContents.executeJavaScript(
+        `(() => { const el = document.getElementById('page-${SHOT_PAGE}'); return Boolean(el) && !el.hidden; })()`,
+      );
+      if (shown) break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 450));
   }
 
   if (SHOT_CLICK) {
@@ -595,6 +650,10 @@ function createWindow() {
   // 主题在第一帧之前就要定下来：additionalArguments 进 preload 的 argv，
   // theme-boot.js 拿它直接写到 <html data-theme>，不会闪一下深色
   const theme = THEME_OVERRIDE ?? normalizeTheme(storage?.get()?.settings?.theme);
+  const appearance = sanitizeAppearance(storage?.get()?.settings?.appearance);
+  // 首帧变量里不带背景图（base64 塞不进 argv），启动后由 ui/appearance.js 补
+  const bootVars = appearanceCssVars({ ...appearance, wallpaper: null });
+  const bootAppearance = Buffer.from(JSON.stringify(bootVars), 'utf8').toString('base64');
 
   mainWindow = new BrowserWindow({
     width: 1100,
@@ -602,7 +661,8 @@ function createWindow() {
     minWidth: 880,
     minHeight: 560,
     show: false,
-    backgroundColor: themeBackground(theme),
+    icon: path.join(PROJECT_ROOT, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    backgroundColor: appearanceBackground(appearance, themeBackground(theme)),
     autoHideMenuBar: true,
     title: 'StudyDesk',
     webPreferences: {
@@ -615,6 +675,7 @@ function createWindow() {
       spellcheck: false,
       additionalArguments: [
         `--studydesk-theme=${theme}`,
+        `--studydesk-appearance=${bootAppearance}`,
         ...(THEME_OVERRIDE ? ['--studydesk-theme-fixed'] : []),
       ],
     },

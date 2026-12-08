@@ -318,7 +318,8 @@ test('调度不会因为数据层写入失败而崩掉整个 tick', async () => 
       throw new Error('disk full');
     },
   };
-  const s = createScheduler({ storage: broken, timer: r.timer, onFire: () => {}, log: { error() {} } });
+  // now 必须跟着测试时钟走：不传就会用真实时间，凌晨跑这条会在窗口开始前，判定成 none
+  const s = createScheduler({ storage: broken, timer: r.timer, now: r.now, onFire: () => {}, log: { error() {} } });
 
   r.advance(31 * 60_000);
   const res = await s.tick();
