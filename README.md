@@ -298,8 +298,10 @@ npm run build       # 只出目录，不压缩（调试最快）
 
 **用自己写的 `scripts/pack.mjs`，不用 electron-builder。** 原因很实在：electron-builder 把真正
 干活的二进制（`app-builder-bin`、`winCodeSign`、`nsis`…）放在**运行时**才下载，离线或者连不上
-GitHub 的机器上会静静地卡在 `packaging` 那一步——既没有产物也没有报错，比直接失败更难查
-（本项目实测就是这么卡的）。而我们要的东西很朴素：一份 Electron 运行时 + 我们的源码 +
+GitHub 的机器上会卡在 `packaging` 整整十分钟，最后只抛一行
+`⨯ Timeout awaiting 'request' for 600000ms`——日志里停在"downloaded 100%"那一行，
+既没有 `release/` 目录，也不告诉你缺的是哪个二进制（本项目实测两次都是这样，exit 1）。
+而我们要的东西很朴素：一份 Electron 运行时 + 我们的源码 +
 一个 `portable.flag`，压成一个 zip。`pack.mjs` 就干这三件事，不联网，30 秒出包。
 
 ```bash
