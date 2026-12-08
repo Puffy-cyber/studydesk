@@ -613,7 +613,10 @@ function createWindow() {
       sandbox: true,
       webSecurity: true,
       spellcheck: false,
-      additionalArguments: [`--studydesk-theme=${theme}`],
+      additionalArguments: [
+        `--studydesk-theme=${theme}`,
+        ...(THEME_OVERRIDE ? ['--studydesk-theme-fixed'] : []),
+      ],
     },
   });
 

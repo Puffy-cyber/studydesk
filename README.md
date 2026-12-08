@@ -19,7 +19,7 @@
 npm install      # 首次需要
 npm start        # 启动应用
 npm run smoke    # 无窗口自检：安全基线 + 数据层 + 计时器来回一趟，然后退出（CI 用）
-npm test         # 145 条断言（数据层 / 存储 / 记录增删改 / 计时 / 调度 / 任务 / 导出加密 / 设置 / 安全，不需要 Electron）
+npm test         # 150 条断言（数据层 / 存储 / 记录增删改 / 计时 / 调度 / 任务 / 导出加密 / 主题 / 设置 / 安全，不需要 Electron）
 npm run dist     # 打出免安装目录 + zip（release/），解压双击即用
 ```
 
@@ -328,7 +328,7 @@ asar 省不了多少，却会让「出问题时能直接看文件」变成「先
 发布前跑一遍：
 
 ```bash
-npm test            # 145 条
+npm test            # 150 条
 npm run smoke       # 真起一次 Electron：桥、数据层、计时、任务、子步骤、导出往返
 ```
 

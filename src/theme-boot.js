@@ -22,4 +22,14 @@
   }
 
   document.documentElement.setAttribute('data-theme', theme);
+
+  // --theme=light 这类临时覆盖要标出来：设置页读到 settings.theme 时不能把它改回去，
+  // 否则"临时看浅色"这个能力在自己的设置页上就失效了。
+  try {
+    if (window.studyDesk && window.studyDesk.bootThemeFixed === true) {
+      document.documentElement.setAttribute('data-theme-fixed', '1');
+    }
+  } catch (err) {
+    /* 同上，不影响首屏 */
+  }
 })();

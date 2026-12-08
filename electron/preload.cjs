@@ -56,9 +56,13 @@ const BOOT_THEME = (() => {
   return arg ? arg.slice('--studydesk-theme='.length) : 'dark';
 })();
 
+/** 这次的主题是命令行临时指定的（--theme=light）还是从 data.json 读的 */
+const BOOT_THEME_FIXED = process.argv.includes('--studydesk-theme-fixed');
+
 contextBridge.exposeInMainWorld('studyDesk', {
   version: 3,
   bootTheme: BOOT_THEME,
+  bootThemeFixed: BOOT_THEME_FIXED,
 
   theme: {
     set: (key) => ipcRenderer.invoke(CHANNELS.THEME_SET, key),

@@ -151,10 +151,14 @@ export function mountSettingsPage({ bridge }) {
     els.grace.checked = settings.streakTodayGrace !== false;
     els.quotes.value = (settings.quotes ?? []).map((q) => q.text).join('\n');
 
-    // 覆盖导入会把文件里的 settings 整个换掉：主题可能和当前窗口不一致，跟着改过来
+    // 覆盖导入会把文件里的 settings 整个换掉：主题可能和当前窗口不一致，跟着改过来。
+    // 但命令行临时指定的主题（--theme=light）要赢——那是开发/截图时明确要求的。
     const theme = normalizeTheme(settings.theme);
-    if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
-    markActiveTheme(theme);
+    const fixed = document.documentElement.dataset.themeFixed === '1';
+    if (!fixed && document.documentElement.dataset.theme !== theme) {
+      document.documentElement.dataset.theme = theme;
+    }
+    markActiveTheme(document.documentElement.dataset.theme);
   }
 
   async function load() {
