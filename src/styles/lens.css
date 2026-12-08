@@ -157,7 +157,9 @@ body {
   width: 17px;
   height: 17px;
   border-radius: 50% 50% 46% 54%;
-  background: radial-gradient(circle at 32% 28%, var(--photon), var(--warm) 52%, var(--warm-deep) 100%);
+  /* 高光用光色而不是光子色：光源在左上，和主题深浅无关。
+     用 photon 会在浅色主题里把高光画成墨点，整颗珠子看起来是脏的 */
+  background: radial-gradient(circle at 32% 28%, var(--spec), var(--warm) 52%, var(--warm-deep) 100%);
   box-shadow:
     inset 1px 2px 2px rgba(var(--spec-rgb), 0.75),
     inset -2px -2px 4px rgba(var(--shade-rgb), 0.35),
@@ -542,8 +544,8 @@ a:focus-visible,
 }
 
 .timer-card.is-running .ring-fill {
-  stroke: var(--photon);
-  filter: drop-shadow(0 0 10px rgba(var(--photon-rgb), 0.8));
+  stroke: var(--lit);
+  filter: drop-shadow(0 0 10px rgba(var(--lit-rgb), 0.8));
 }
 
 .timer-card.is-paused .ring-fill {
@@ -552,8 +554,8 @@ a:focus-visible,
 }
 
 .timer-card.is-done .ring-fill {
-  stroke: var(--photon);
-  filter: drop-shadow(0 0 14px rgba(var(--photon-rgb), 0.9));
+  stroke: var(--lit);
+  filter: drop-shadow(0 0 14px rgba(var(--lit-rgb), 0.9));
 }
 
 .timer-display {
@@ -586,8 +588,8 @@ a:focus-visible,
 }
 
 .timer-card.is-running .dot {
-  background: var(--photon);
-  box-shadow: 0 0 12px 2px rgba(var(--photon-rgb), 0.5);
+  background: var(--lit);
+  box-shadow: 0 0 12px 2px rgba(var(--lit-rgb), 0.5);
 }
 
 .timer-card.is-paused .dot {
@@ -619,14 +621,14 @@ a:focus-visible,
 .progress-fill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--warm), var(--photon));
+  background: linear-gradient(90deg, var(--warm), var(--lit));
   box-shadow: 0 0 14px rgba(var(--warm-rgb), 0.55);
   transition: width var(--dur-feedback) var(--spring);
 }
 
 .progress.is-done .progress-fill {
-  background: var(--photon);
-  box-shadow: 0 0 18px rgba(var(--photon-rgb), 0.75);
+  background: var(--lit);
+  box-shadow: 0 0 18px rgba(var(--lit-rgb), 0.75);
 }
 
 .progress-text {

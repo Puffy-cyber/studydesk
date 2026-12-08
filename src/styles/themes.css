@@ -29,6 +29,10 @@
   --paper-rgb: 239, 233, 223;
   --photon: #fff4dc;
   --photon-rgb: 255, 244, 220;
+  /* 「亮起来」的颜色：环、进度条、运行指示点。深色主题里就是光子（纸白），
+     浅色主题必须换成饱和琥珀——把近黑的墨色画成 3px 描边，看着像一圈黑线而不是"在发光" */
+  --lit: #fff4dc;
+  --lit-rgb: 255, 244, 220;
   --warm: #ffcf99;
   --warm-rgb: 255, 207, 153;
   --warm-soft: #ffd8a8;
@@ -98,6 +102,8 @@
   --paper-rgb: 33, 29, 24;
   --photon: #2b2319;
   --photon-rgb: 43, 35, 25;
+  --lit: #a05a1c;
+  --lit-rgb: 160, 90, 28;
   --warm: #b06a2c;
   --warm-rgb: 176, 106, 44;
   --warm-soft: #cf9a5f;
@@ -186,6 +192,8 @@
   --paper-rgb: 223, 231, 247;
   --photon: #f4f9ff;
   --photon-rgb: 244, 249, 255;
+  --lit: #f4f9ff;
+  --lit-rgb: 244, 249, 255;
   --warm: #ffc286;
   --warm-rgb: 255, 194, 134;
   --warm-soft: #ffd3a6;
@@ -255,6 +263,8 @@
   --paper-rgb: 45, 36, 25;
   --photon: #3a2c1a;
   --photon-rgb: 58, 44, 26;
+  --lit: #8f5a24;
+  --lit-rgb: 143, 90, 36;
   --warm: #8f5a24;
   --warm-rgb: 143, 90, 36;
   --warm-soft: #b9834a;
@@ -336,6 +346,8 @@
   --paper-rgb: 245, 245, 245;
   --photon: #ffffff;
   --photon-rgb: 255, 255, 255;
+  --lit: #ffffff;
+  --lit-rgb: 255, 255, 255;
   --warm: #ffd79a;
   --warm-rgb: 255, 215, 154;
   --warm-soft: #ffe3b8;
