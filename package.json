@@ -6,6 +6,14 @@
   "description": "StudyDesk - 本地优先的个人学习工作台",
   "author": "StudyDesk contributors",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Puffy-cyber/studydesk.git"
+  },
+  "homepage": "https://github.com/Puffy-cyber/studydesk#readme",
+  "bugs": {
+    "url": "https://github.com/Puffy-cyber/studydesk/issues"
+  },
   "main": "electron/main.js",
   "scripts": {
     "start": "node scripts/start.mjs",
