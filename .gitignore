@@ -4,7 +4,12 @@ release/
 dist/
 
 # 便携模式的数据目录 —— 绝不入库（里面有真实学习记录）
-data/
+#
+# 只忽略项目根目录那一个！写成 `data/` 会连 src/data/ 一起忽略掉——
+# 那是纯函数数据层（day / aggregate / themes / transfer-text），
+# 少了它整个应用跑不起来，而 git status 还显示得很干净。
+/data/
+!/src/data/
 
 # 本地配置与密钥
 .env
