@@ -150,7 +150,11 @@ export function mountSettingsPage({ bridge }) {
     els.snooze.value = String(settings.snoozeMinutes ?? 5);
     els.grace.checked = settings.streakTodayGrace !== false;
     els.quotes.value = (settings.quotes ?? []).map((q) => q.text).join('\n');
-    markActiveTheme(normalizeTheme(settings.theme));
+
+    // 覆盖导入会把文件里的 settings 整个换掉：主题可能和当前窗口不一致，跟着改过来
+    const theme = normalizeTheme(settings.theme);
+    if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
+    markActiveTheme(theme);
   }
 
   async function load() {

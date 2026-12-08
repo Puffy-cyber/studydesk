@@ -683,12 +683,20 @@ function createWindow() {
           if (!tk) return 'tasks-bridge-missing';
           const list = await tk.createList({ name: 'smoke' });
           if (!list.ok) return 'tasks-list-failed';
-          const made = await tk.create({ listId: list.data.list.id, title: '冒烟任务', repeat: 'daily', estimateMin: 5 });
+          const made = await tk.create({
+            listId: list.data.list.id,
+            title: '冒烟任务',
+            repeat: 'daily',
+            estimateMin: 5,
+            steps: [{ text: '第一步' }],
+          });
           if (!made.ok) return 'tasks-create-failed';
 
           const taskId = made.data.task.id;
-          const s2 = await t.start({ taskId });
+          const stepId = made.data.task.steps[0].id;
+          const s2 = await t.start({ taskId, stepId });
           if (!s2.ok || s2.data.taskId !== taskId) return 'tasks-timer-start-failed';
+          if (s2.data.stepId !== stepId) return 'tasks-timer-step-failed';
           await new Promise((r) => setTimeout(r, 1200));
           const p2 = await t.pause();
           if (!p2.ok) return 'tasks-timer-pause-failed';
@@ -696,6 +704,7 @@ function createWindow() {
           const board = await tk.board({});
           if (!board.ok) return 'tasks-board-failed';
           if ((board.data.totals[taskId] ?? 0) < 1) return 'tasks-total-missing';
+          if ((board.data.stepTotals[stepId] ?? 0) < 1) return 'tasks-step-total-missing';
 
           const fin = await tk.complete(taskId, true);
           if (!fin.ok || !fin.data.nextTask) return 'tasks-repeat-failed';

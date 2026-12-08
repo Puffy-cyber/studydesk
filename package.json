@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "description": "StudyDesk - 本地优先的个人学习工作台",
+  "author": "StudyDesk contributors",
+  "license": "MIT",
   "main": "electron/main.js",
   "scripts": {
     "start": "node scripts/start.mjs",
