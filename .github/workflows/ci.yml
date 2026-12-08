@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -17,9 +18,9 @@ jobs:
         node: [22]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -33,9 +34,9 @@ jobs:
     name: 冒烟自检（Electron 真的能起来）
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -64,3 +65,25 @@ jobs:
           path: |
             *.log
           if-no-files-found: ignore
+
+  # 只有打 v* tag 才发版：把 smoke 打出来的便携包挂到 Release。
+  # Release 附件永久有效、匿名可下载；Actions 的 artifact 要登录且 90 天过期。
+  release:
+    name: 发版（Release 附件）
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 取回本次 CI 打出来的便携包
+        uses: actions/download-artifact@v4
+        with:
+          name: StudyDesk-portable
+          path: dist
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true

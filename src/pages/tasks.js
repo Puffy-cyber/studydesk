@@ -490,9 +490,9 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
     const titleLine = el('div', 'task-title-line');
     titleLine.append(el('span', 'task-title', task.title));
 
-    // 徽标改成纯图形：形状/颜色承担含义，文字只在 data-tip 里出现
-    const glyph = (className, tip) => {
-      const node = el('span', className, '');
+    // 徽标是带字的小胶囊：颜色区分语义，文字直接把含义说出来，悬停再补完整说明
+    const glyph = (className, tip, text = '') => {
+      const node = el('span', className, text);
       if (tip) {
         node.dataset.tip = tip;
         node.title = tip;
@@ -500,17 +500,17 @@ export function mountTasksPage({ bridge, goToPage = () => {} }) {
       return node;
     };
 
-    if (task.priority === 'high') titleLine.append(glyph('badge badge-high', '高优先级'));
-    if (task.priority === 'low') titleLine.append(glyph('badge badge-low', '低优先级'));
+    if (task.priority === 'high') titleLine.append(glyph('badge badge-high', '高优先级', '高'));
+    if (task.priority === 'low') titleLine.append(glyph('badge badge-low', '低优先级', '低'));
     if (task.repeat && task.repeat !== 'none') {
-      titleLine.append(glyph('badge badge-repeat', `重复 · ${repeatLabel(task)}`));
+      titleLine.append(glyph('badge badge-repeat', `重复 · ${repeatLabel(task)}`, repeatLabel(task)));
     }
 
     const delta = task.dueDate ? diffDays(today(), task.dueDate) : null;
     if (task.status === 'todo' && delta != null && delta < 0) {
-      titleLine.append(glyph('badge badge-late', `逾期 ${-delta} 天`));
+      titleLine.append(glyph('badge badge-late', `逾期 ${-delta} 天`, `逾期 ${-delta} 天`));
     } else if (task.status === 'todo' && delta === 0) {
-      titleLine.append(glyph('badge badge-today', '今天到期'));
+      titleLine.append(glyph('badge badge-today', '今天到期', '今天'));
     }
 
     const meta = el('div', 'task-meta');

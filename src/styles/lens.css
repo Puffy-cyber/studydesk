@@ -667,60 +667,52 @@ a:focus-visible,
 }
 
 /* ---------------------------------------------------------------- *
- * 任务：用图形代替文字徽标
+ * 任务徽标：带字的小胶囊，颜色只做语义强调
  * ---------------------------------------------------------------- */
 
 .badge {
-  width: 14px;
-  height: 14px;
-  padding: 0;
-  border-radius: 4px;
-  font-size: 0;
-  color: transparent;
-  position: relative;
-  background: rgba(var(--paper-rgb), 0.1);
-}
-
-.badge::after {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  border-radius: 2px;
-  background: currentColor;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-dim);
+  background: rgba(var(--paper-rgb), 0.07);
 }
 
 .badge-high {
-  background: rgba(var(--danger-rgb), 0.18);
-  box-shadow: inset 0 0 0 1px rgba(var(--danger-rgb), 0.45);
+  color: var(--danger-soft);
+  background: rgba(var(--danger-rgb), 0.16);
+  border-color: rgba(var(--danger-rgb), 0.28);
 }
 
-.badge-high::after { background: var(--danger-soft); }
-.badge-low { opacity: 0.5; }
-.badge-low::after { background: var(--text-faint); }
+.badge-low {
+  color: var(--text-faint);
+  background: rgba(var(--paper-rgb), 0.05);
+}
+
+.badge-repeat {
+  color: var(--cool);
+  background: rgba(var(--cool-rgb), 0.12);
+  border-color: rgba(var(--cool-rgb), 0.24);
+}
 
 .badge-late {
+  color: var(--danger-soft);
   background: rgba(var(--danger-rgb), 0.2);
-  box-shadow: inset 0 0 0 1px rgba(var(--danger-rgb), 0.55);
+  border-color: rgba(var(--danger-rgb), 0.35);
 }
-.badge-late::after { background: var(--danger-soft); }
 
 .badge-today {
-  background: rgba(var(--warm-rgb), 0.18);
-  box-shadow: inset 0 0 0 1px rgba(var(--warm-rgb), 0.55);
+  color: var(--warm);
+  background: rgba(var(--warm-rgb), 0.16);
+  border-color: rgba(var(--warm-rgb), 0.3);
 }
-.badge-today::after { background: var(--warm); }
-
-/* 重复徽标是一个环形箭头，用纯 CSS 画，不写字 */
-.badge-repeat {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 1.5px solid var(--cool);
-  border-right-color: transparent;
-  background: transparent;
-  transform: rotate(-35deg);
-}
-.badge-repeat::after { display: none; }
 
 .task-spent {
   color: var(--warm);
@@ -821,13 +813,9 @@ a:focus-visible,
   width: 100%;
 }
 
-/* 徽标图形化后，任务行里不再出现方括号一样的文字块 */
+/* 胶囊比色块宽，标题行稍微松一点，长标题仍能换行 */
 .task-title-line {
-  gap: 7px;
-}
-
-.badge-repeat {
-  flex: none;
+  gap: 6px;
 }
 
 .task-meta {
