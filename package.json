@@ -11,11 +11,9 @@
     "start": "node scripts/start.mjs",
     "smoke": "node scripts/start.mjs --smoke",
     "test": "node --test",
-    "build": "electron-builder --dir",
-    "dist": "electron-builder",
-    "dist:win": "electron-builder --win zip",
-    "dist:mac": "electron-builder --mac zip",
-    "dist:linux": "electron-builder --linux zip"
+    "build": "node scripts/pack.mjs --no-zip",
+    "dist": "node scripts/pack.mjs",
+    "dist:eb": "electron-builder"
   },
   "devDependencies": {
     "electron": "^45.0.0",

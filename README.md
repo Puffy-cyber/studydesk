@@ -20,8 +20,7 @@ npm install      # 首次需要
 npm start        # 启动应用
 npm run smoke    # 无窗口自检：安全基线 + 数据层 + 计时器来回一趟，然后退出（CI 用）
 npm test         # 145 条断言（数据层 / 存储 / 记录增删改 / 计时 / 调度 / 任务 / 导出加密 / 设置 / 安全，不需要 Electron）
-npm run build    # 打出免安装目录（release/）
-npm run dist     # 打出可直接分发的 zip（release/StudyDesk-<版本>-<平台>-<架构>.zip）
+npm run dist     # 打出免安装目录 + zip（release/），解压双击即用
 ```
 
 需要 Node.js 22 LTS 或更高。
@@ -54,9 +53,9 @@ src/
   mask.html         全屏遮罩页
   app.js            启动与路由（页面逻辑都在 pages/ 下）
   theme-boot.js     首帧之前把 data-theme 写到 <html> 上（普通脚本，模块会晚一帧）
-  ui/               icons.js（图形导航）/ tooltip.js（唯一的悬停出口）/ lens.js（光学透镜）
+  ui/               dom.js（元素构造）/ format.js（时间格式化）/ icons.js（图形导航）
+                    tooltip.js（唯一的悬停出口）/ lens.js（光学透镜）
   pages/            timer.js / tasks.js / stats.js / history.js / settings.js / diagnostics.js
-  ui/               dom.js（元素构造与 banner）/ format.js（时间格式化）
   mask.js           遮罩渲染入口
   styles/           base.css（结构）/ lens.css（透镜体系）/ themes.css（五套主题令牌）/ mask.css（遮罩）
   data/             纯函数数据层（day.js / aggregate.js / themes.js / transfer-text.js）
@@ -65,6 +64,7 @@ assets/
 tests/              node --test
 scripts/
   start.mjs         启动器：清掉 ELECTRON_RUN_AS_NODE 再拉起 Electron
+  pack.mjs          打包：运行时 + 源码 + portable.flag → release/ 的目录与 zip（不联网）
 portable.flag       存在即启用便携模式（数据写到 ./data）
 LICENSE / SECURITY.md / .github/workflows/ci.yml
 ```
@@ -284,25 +284,50 @@ scrypt 是 Node 内置（RFC 7914），这里用 N=2^17、r=8、p=1，内存成�
 ## 打包与发布（M8）
 
 ```bash
-npm run build       # 只出目录：release/win-unpacked/（调试用，启动最快）
-npm run dist        # 出 zip：release/StudyDesk-0.1.0-win-x64.zip
-npm run dist:win    # 只打 Windows
+npm run dist        # 出目录 + zip：release/StudyDesk-<版本>-<平台>-<架构>/ 和同名 .zip
+npm run build       # 只出目录，不压缩（调试最快）
 ```
 
-产物是 **zip**，不是安装包：解压即用，和便携模式（`portable.flag`）配合得最好。
+产物是 **zip**，不是安装包：解压后双击 `StudyDesk.exe` 就能用，和便携模式配合得最好。
+
+**用自己写的 `scripts/pack.mjs`，不用 electron-builder。** 原因很实在：electron-builder 把真正
+干活的二进制（`app-builder-bin`、`winCodeSign`、`nsis`…）放在**运行时**才下载，离线或者连不上
+GitHub 的机器上会静静地卡在 `packaging` 那一步——既没有产物也没有报错，比直接失败更难查
+（本项目实测就是这么卡的）。而我们要的东西很朴素：一份 Electron 运行时 + 我们的源码 +
+一个 `portable.flag`，压成一个 zip。`pack.mjs` 就干这三件事，不联网，30 秒出包。
+
+```bash
+npm run dist:eb     # 备选：走 electron-builder（要能访问 GitHub，用于正式签名版）
+```
+
 **故意不用 electron-builder 的 `portable` target**——它会把程序解到临时目录再运行，
 数据目录就跟着跑到临时目录里，用户清一次缓存，学习记录就没了。便携由我们自己的
-`portable.flag` + `app.setPath('userData')` 实现，数据落在程序目录旁，看得见也搬得走。
+`portable.flag` + `app.setPath('userData')` 实现：
+
+```
+StudyDesk-0.1.0-win-x64/
+  StudyDesk.exe          ← 由 electron.exe 改名
+  portable.flag          ← 有它才把数据写到同级 data/，没有就用系统标准目录
+  resources/app/…        ← electron/ src/ assets/ package.json
+  data/                  ← 首次运行后出现：data.json / backups / exports / .runtime
+```
+
+整个文件夹拷到 U 盘就能带着走，`data/` 里有全部学习记录。目录不可写时（Program Files、
+只读盘）会自动回退到系统标准目录，不会崩。
+
+打包时**不带 node_modules**：运行时零依赖，`electron` 由运行时本身提供。
+源码以明文放在 `resources/app/`（不做 asar）——这个应用的体积全在 Chromium 上，
+asar 省不了多少，却会让「出问题时能直接看文件」变成「先解包」。
 
 发布前跑一遍：
 
 ```bash
 npm test            # 145 条
-npm run smoke       # 真起一次 Electron：桥、数据层、计时、任务、导出往返
+npm run smoke       # 真起一次 Electron：桥、数据层、计时、任务、子步骤、导出往返
 ```
 
 CI（`.github/workflows/ci.yml`）在 Windows + Ubuntu 上跑测试，Windows 上再跑一次冒烟自检。
-发版只用 `zip`，三个平台同一套 `artifactName`，`release/` 不入库。
+`release/` 不入库。
 
 ## 已知限制
 

@@ -46,6 +46,16 @@ jobs:
       # 任务计时归集正确、加密导出能往返。任何一步坏了这里就红。
       - run: npm run smoke
 
+      # 顺手打一个便携 zip：CI 也是发版产物的来源，不额外写一套打包流程
+      - run: npm run dist
+
+      - name: 上传便携包
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudyDesk-portable
+          path: release/*.zip
+          if-no-files-found: error
+
       - name: 上传失败日志
         if: failure()
         uses: actions/upload-artifact@v4
